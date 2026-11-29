@@ -31,15 +31,3 @@ class Progression :
             self.revived = True
 
         return self.revived
-
-if __name__ == "__main__" :
-    progress = Progression()
-    print("Enemies Defeated before:", progress.enemies_defeated) 
-
-    progress.defeat_enemy()
-    print("Enemies Defeated now:", progress.enemies_defeated) 
-
-    print("Revived?", progress.check_revival(0))  
-    print("Revivals Remaining:", progress.revivals)  
-
-    print("Revived?", progress.check_revival(0), end = "", flush = True)
