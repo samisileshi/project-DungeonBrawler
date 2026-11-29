@@ -9,6 +9,9 @@ def inspect_tile (player_name, player_pos, board) :
 
     # Gather player input.
     choice = input("> ")
+    while choice != "1" and choice != "2" :
+        print("\nInvalid input, please enter 1 or 2.")
+        choice = input("> ")
 
     # Set the wanted cell.
     target_x = x
@@ -19,29 +22,19 @@ def inspect_tile (player_name, player_pos, board) :
         print("[W] Up, [A] Left, [S] Down, [D] Right")
         direction_choice = input("> ").lower()
 
-        # FIXME: use a match case statement instead of a bunch of if statements
-        #   -Ibrahim
-        if direction_choice == "w" :
-            target_y = target_y - 1 # Character moves 1 tile upwards.
-        elif direction_choice == "a" :
-            target_x = target_x - 1 # Character moves 1 tile left.
-        elif direction_choice == "s" :
-            target_y = target_y + 1 # Character moves 1 tile downwards.
-        elif direction_choice == "d" :
-            target_x = target_x + 1 # Character moves 1 tile right.
-        else :
-            print("\nInvalid Tile, Inspection Cancelled.", end = "", flush = True)
+        while direction_choice not in ("w","a","s","d"):
+            print("\nInvalid direction, please enter W, A, S or D.")
+            direction_choice = input("> ").lower()
 
-            # FIXME: don't cancel, just error-check
-            #   -Ibrahim
-            return
-    # If the input was invalid, cancel the inspection.
-    elif choice != "1" :
-        print("\nInvalid input, Inspection Cancelled.", end = "", flush = True)
-
-        # FIXME: don't cancel, just error-check
-        #   -Ibrahim
-        return
+        match direction_choice:
+            case "w":
+                target_y = target_y - 1 # Character moves 1 tile upwards.
+            case "a":
+                target_x = target_x - 1 # Character moves 1 tile left.
+            case "s":
+                target_y = target_y + 1 # Character moves 1 tile downwards.
+            case "d":
+                target_x = target_x + 1 # Character moves 1 tile right.
 
     # Check if the target is within the 4x3 board, if not, it is a dungeon wall.
     if (target_x < 0 or target_x > 3 or target_y < 0 or target_y > 2) :
@@ -73,17 +66,3 @@ def inspect_tile (player_name, player_pos, board) :
     # If it's an ordinary room, skip everything.
     else :
         print("\nThis tile is an empty room.")
-
-if __name__ == "__main__" :
-    board = {(0, 0) : {"Name"        : "Entrance",
-                       "Description" : "A chilly doorway."},
-
-             (1, 0) : {"Name"        : "Hallway",
-                       "Description" : "Dark corridor.",
-                       "trap"        : "Spikes"},
-
-             (0, 1) : {"Name"        : "Armory",
-                       "Description" : "Weapon racks.",
-                       "item"        : "Sword"}}
-
-    inspect_tile("Hero", (0, 0), board)

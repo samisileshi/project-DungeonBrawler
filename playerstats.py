@@ -64,6 +64,3 @@ class Player :
         print("Minigames Won: " + str(self.minigames_won))
         print("Revivals: " + str(self.revivals), end = "", flush = True)
         
-if __name__ == "__main__" :
-    hero = Player("Player 1")
-    hero.display_stats()

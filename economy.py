@@ -62,13 +62,3 @@ def shop_menu (player, items) :
             buy_item(player,items[int(choice) - 1])
         else :
             print("\nInvalid Choice\n")
-
-if __name__ == "__main__" :
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--items", default = "items.json", help = "Path to the items JSON file")
-    args = parser.parse_args()
-    print("Loading items from:", args.items + "\n")
-
-    hero = Player()
-    hero.coins = 100
-    shop_menu(hero, load_items(args.items))

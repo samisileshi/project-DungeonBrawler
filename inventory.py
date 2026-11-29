@@ -33,26 +33,3 @@ def display_equipment_and_inventory (inventory : list, equipment : dict) :
     else :
         for i in range(len(inventory)) :
             print(str(i + 1) + ".", inventory[i]["name"], "(" + inventory[i]["rarity"], inventory[i]["type"] + ")")
-
-
-if __name__ == "__main__":
-    hero_equipment = {"Weapon": {"name": "Iron Sword", "type": "weapon", "rarity": "Common"},"Armor": None,}
-
-    hero_inventory = [{"name": "Steel Plate", "type": "armor", "rarity": "Rare"},]
-    display_equipment_and_inventory(hero_inventory, hero_equipment)       
-
-if __name__ == "__main__" :
-    hero_equipment = {"Weapon" : {"name"   : "Iron Sword",
-                                  "type"   : "weapon",
-                                  "rarity" : "Common"},
-                      "Armor"  : None}
-    hero_inventory = [{"name"   : "Steel Plate",
-                       "type"   : "armor",
-                       "rarity" : "Rare"}]
-
-    display_equipment_and_inventory(hero_inventory, hero_equipment)
-    print("\nHealth Potions owned:", count_item(hero_inventory, "Health Potion"))         
-
-
-    items = load_items("items.json")
-    print("Items loaded from items.json:", len(items), end = "", flush = True)
