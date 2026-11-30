@@ -31,7 +31,7 @@ class Player :
             self.equipment[slot] = item
 
     def check_revival(self) :
-        if self.hp == 0 and self.revival > 0 : # Checks if the player has died and has a revival
+        if self.hp == 0 and self.revivals > 0 : # Checks if the player has died and has a revival
             self.revivals -= 1 # Use one revival
             self.hp = self.maxhp # Restore hp
 

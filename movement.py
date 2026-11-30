@@ -43,7 +43,7 @@ def movement(player_name, player_pos, board, move_log = None):
         return player_pos
 
     if choice == "q" :
-        print("\nEnding your Turn.")
+        print("\nLeaving movement.")
 
         return None
 
@@ -62,6 +62,19 @@ def movement(player_name, player_pos, board, move_log = None):
     # If the player is not within these bounds of the 4x3 grid, tell them they hit a wall and return the position of the player.
     if new_x < 0 or new_x > 3 or new_y < 0 or new_y > 2 :
         print("\nMovement blocked, you hit the dungeon wall.", end = "", flush = True)
+
+        return player_pos
+
+    # Check what is between this room and the next one. "exits" is filled in by main.py: "wall", "door" (closed) or "open".
+    exit_state = board.get((player_pos[0], player_pos[1]), {}).get("exits", {}).get(choice)
+
+    if exit_state == "wall" :
+        print("\nA wall blocks the way.", end = "", flush = True)
+
+        return player_pos
+
+    if exit_state == "door" :
+        print("\nThe door is closed. Open it first.", end = "", flush = True)
 
         return player_pos
 
