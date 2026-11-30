@@ -31,7 +31,7 @@ class Chest:
         }
 
     @classmethod
-
+    
     def from_dict(cls, data):
         chest = cls()
         chest.loot = data["loot"]

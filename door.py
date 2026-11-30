@@ -69,6 +69,7 @@ class Door:
 
 
     def door_menu(player, doors:list[Door]):
+        
         #shows the menu until the player exits.
         while True:
             print("\nDoor Menu----")
