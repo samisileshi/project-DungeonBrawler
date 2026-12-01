@@ -53,12 +53,27 @@ class Chest:
             else:
                 value = 0
 
-            #saves the one with the highest value
             if value > highest_value:
                 highest_value = value
                 best_reward = reward
 
         return best_reward
+
+
+def give_reward(self, player, reward):
+    if reward["type"] == "health":
+        player.modify_hp(reward["amount"])
+
+    elif reward["type"] == "attack":
+        player.attack += reward["amount"]
+
+    elif reward["type"] == "defense":
+        player.defense += reward["amount"]
+
+    #adds the reward to the player's inventory.
+    player.inventory.append(reward["name"])
+    self.loot = reward["name"]
+
 
     def show_rewards(self, player):
         suggested = self.recommend_reward(player)
