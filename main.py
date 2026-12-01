@@ -18,6 +18,7 @@
 
 # By Youssouf: Command line argument to set the difficulty by setting the chance to find an escape door at the start of the game
 import argparse
+from argparse import ArgumentParser, Namespace
 import json
 import os
 
@@ -34,17 +35,23 @@ from economy import shop_menu
 from movement import movement
 from selection import selection_and_commits, OPPOSITE
 import random
+import subprocess
 import dungeon_map as dungeonMap # The file was renamed to dungeon_map.py
 from inspection import inspect_tile
+import client
 from chests import Chest                 # Youssouf: contested chests (F16)
 from surprises import SurpriseDeck       # Obaidullah: special dungeon events (F15)
 from timers import Timer                 # Ibrahim: dungeon timer (F7)
 import pause_logic                       # Ibrahim: Tkinter pause menu (F7)
 import combat_net                        # Sami: online world boss (Milestone 3 sockets)
 
-clear_terminal : function = lambda : os.system("cls" if os.name == "nt" else "clear")
+def clear_terminal() -> None:
+    if os.name == "nt":
+        subprocess.run("cls", shell=True, check=False)
+    else:
+        subprocess.run(["clear"], check=False)
 
-parser : ArgumentParser = argparse.ArgumentParser()
+parser : ArgumentParser = ArgumentParser()
 parser.add_argument("-e", "--escape-chance", type = int, default = 10, help = "Set the escape door chance.")
 parser.add_argument("-d", "--difficulty", choices = ["rookie", "adventurer", "dungeon master"], default = "adventurer", help = "Map generation and combat difficulty.")
 parser.add_argument("-t", "--time-limit", type = float, default = 30, help = "Dungeon time limit in minutes.")
@@ -55,7 +62,10 @@ args : Namespace = parser.parse_args()
 
 clear_terminal()
 
-if args.server : # Online play is optional; if the server cannot be reached the game stays offline
+game_client = None
+
+if args.server:
+    game_client = client.connect(args.server)
     combat_net.connect(args.server)
 
 p1 : Player = Player(args.p1) # Creates player 1
@@ -64,7 +74,7 @@ game : GameState = GameState(p1,p2) # Creates the game with player 1 and 2
 p1.coins = p2.coins = 100 # Can change the starting value to whatever this is just temp
 
 for each_player in (p1, p2) :
-    each_player.name = each_player.username # Chest code (chests.py) reads player.name
+    setattr(each_player, "name", each_player.username) # Chest code (chests.py) reads player.name
 
 doors : list[Door] = [] # Every door a player opens on the map is added here, so the Door Menu shows its status
 
@@ -208,11 +218,11 @@ def check_knocked_out (player : Player) -> None :
     if player.hp > 0 :
         return
 
-    if player.check_revival() :
-        print(player.username, "uses a revival and is back at full HP!")
+    if getattr(player, "check_revival")() :
+        print(getattr(player, "name", "Player"), "uses a revival and is back at full HP!")
     else :
         player.hp = 1
-        print(player.username, "collapses but crawls on with 1 HP.")
+        print(getattr(player, "name", "Player"), "collapses but crawls on with 1 HP.")
 
 # Run one of Obaidullah's surprises ("mine", "medkit", "fog", "chain mine") on a player.
 def run_surprise (player : Player, pick : str) -> None :
@@ -226,25 +236,43 @@ chest_loot_names : dict = {"Health Potion" : "Healing Potion"} # chests.py and i
 
 # Open a contested chest with Youssouf's Chest class, then turn its loot / buff into real items and stats.
 def open_chest (player : Player, chest : Chest) -> None :
-    if not chest.opened and len(player.inventory) >= INVENTORY_CAPACITY :
-        print("A chest sits here, but your inventory is full.")
+    if chest.opened:
+        print(chest.access_chest(player))
         return
 
-    already_opened : bool = chest.opened
-    print(chest.access_chest(player))
-
-    if already_opened :
+    if len(player.inventory) >= INVENTORY_CAPACITY:
+        print("inventory is full.")
         return
 
-    loot_name : str = chest_loot_names.get(chest.loot, chest.loot)
-    player.inventory[-1] = next(item for item in items if item["name"] == loot_name) # access_chest added a plain name
-    stat : str = chest_buffs[chest.buff]
-    setattr(player, stat, getattr(player, stat) + 10)
+    # Show the available rewards.
+    chest.show_rewards(player)
 
-    if stat == "maxhp" :
-        player.hp += 10
+    try:
+        choice = int(input("Choose a reward (1-3): "))
+    except ValueError:
+        print("Invalid choice.")
+        return
 
-    print("You got", loot_name, "and a", chest.buff + "!")
+    #ask the server whether this chest is available.
+    if game_client:
+        reply = game_client.request({
+            "type": "chest_choice",
+            "player": player.name,
+            "chest": f"{args.p1}:{args.p2}:{pos[0]}:{pos[1]}",
+            "choice": choice
+        })
+
+        if reply is None:
+            print("Could not contact the server. Chest was not opened.")
+            return
+
+        if not reply.get("ok"):
+            print(reply.get("error", "Chest could not be opened."))
+            return
+
+    # Apply the reward locally after the server approves it.
+    print(chest.access_chest(player, choice))
+
 
 # Called when a player walks into a room: traps, mystery rooms, shrines and chests do something.
 def enter_room (player : Player, pos : list[int]) -> None :
@@ -264,7 +292,7 @@ def enter_room (player : Player, pos : list[int]) -> None :
         tile["shrine_used"] = True
     elif symbol == "V" :
         print()
-        open_chest(player, tile["chest"])
+        open_chest(player, tile["chest"], pos)
 
 # Pause with Ibrahim's Tkinter pause menu. Its Inventory button reads these two module variables.
 def pause_game (player : Player, other : Player) -> None :
