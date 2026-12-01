@@ -78,11 +78,11 @@ Samuel S - Look at combat.py for the combat function. And main.py at main() for 
 
 ## Milestone 3 - Final Product (Units 04-05)
 
-| Student | Data structure | Algorithm strategy | Sockets | Concurrency |
-|---------|:--------------:|:------------------:|:-------:|:-----------:|
-| Wilson H|       #18      |         #19        |   N/A   |     N/A     |
-| Samuel S|   cccf611      |      cccf611       |cccf611  |    cccf611  |
-| <Youssouf>|                |                    |         |             |
-| <name>  |                |                    |         |             |
-| <name>  |                |                    |         |             |
+| Student | Data structure | Algorithm strategy | Sockets | Concurrency |Slice Readme from branch|
+|---------|:--------------:|:------------------:|:-------:|:-----------:|              |
+| Wilson H|       #18      |         #19        |   N/A   |     N/A     |              |
+| Samuel S|   cccf611      |      cccf611       |cccf611  |    cccf611  |              |
+| <Youssouf>|    d10f59e   |    98b37d7         | 5704b35 | 5704b35     |d97c742       |
+| <name>  |                |                    |         |             |              |
+| <name>  |                |                    |         |             |              |
 
