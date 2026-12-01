@@ -36,18 +36,18 @@ class Chest:
         for reward in self.chest_loot:
             if reward["type"] == "health":
                 #recommended if it wont oveheal the player
-                max_hp = getattr(player, "max_hp", 100)
-                missing_hp = max_hp - player.hp
+                
+                missing_hp = player.maxhp - player.hp
                 value = min(reward["amount"], missing_hp)
 
             elif reward["type"] == "attack":
                 #if the player's attack is low
-                attack = player.stats["attack"]
+                attack = player.attack
                 value = reward["amount"] / (attack + 1)
 
             elif reward["type"] == "defense":
                 #if the player's defence is low
-                defense = player.stats["defense"]
+                defense = player.defense
                 value = reward["amount"] / (defense + 1)
 
             else:
@@ -76,23 +76,14 @@ class Chest:
     def give_reward(self, player, reward):
         #adds to the players stats
         if reward["type"] == "health":
-            player.hp = min(player.max_hp, player.hp + reward["amount"])
+            player.modify_hp(reward["amount"])
 
         elif reward["type"] == "attack":
-            player.stats["attack"] += reward["amount"]
+            player.attack += reward["amount"]
 
         elif reward["type"] == "defense":
-            player.stats["defense"] += reward["amount"]
+            player.defense += reward["amount"]
         
-        #adds to the players inventory
-        if reward["type"] == "health":
-            player.add_item(reward["name"])
-
-        elif reward["type"] == "attack":
-            player.add_item(reward["name"])
-
-        elif reward["type"] == "defense":
-            player.add_item(reward["name"])
 
         # Keep track of the selected reward
         self.loot = reward["name"]

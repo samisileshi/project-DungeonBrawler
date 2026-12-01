@@ -235,7 +235,7 @@ chest_buffs : dict = {"+10 damage buff" : "attack", "+10 health buff" : "maxhp",
 chest_loot_names : dict = {"Health Potion" : "Healing Potion"} # chests.py and items.json name the potion differently
 
 # Open a contested chest with Youssouf's Chest class, then turn its loot / buff into real items and stats.
-def open_chest (player : Player, chest : Chest) -> None :
+def open_chest (player : Player, chest : Chest, pos : list[int]) -> None :
     if chest.opened:
         print(chest.access_chest(player))
         return
