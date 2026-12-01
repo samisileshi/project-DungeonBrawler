@@ -5,6 +5,8 @@ from playerstats import Player
 
 RARITY_VALUE = {"Common" : 1, "Rare" : 2, "Epic" : 3 } # Assign rarity values
 
+game_client = None 
+
 def buy_item (player, item) :
     if player.coins < item["price"] : # Checks if the player is able to afford the item
         print("\nNot Enough Coins\n")
@@ -15,6 +17,20 @@ def buy_item (player, item) :
         print("\nYour inventory is full\n")
 
         return
+
+    
+    if game_client : 
+        reply = game_client.request({"type" : "shop_buy", "player" : player.username, "item" : item["name"]})
+
+        if reply is None :
+            print("\nCould not reach the server. Nothing was bought.\n")
+            return
+
+        if not reply.get("ok") :
+            print("\n" + reply.get("error", "Purchase failed.") + "\n")
+            return
+
+    
     player.coins -= item["price"] # Subtract the player coins from the item price
     player.inventory.append(item) # Add the item to the inventory
     owned = count_item(player.inventory, item["name"]) # Count the amount of copies the player has and store it
