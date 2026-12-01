@@ -1,74 +1,81 @@
-def selection_and_commits(player_name, player_pos,board):
+# How far one step in each direction moves a player, and which side of the next room the door is on.
+DIRECTIONS = {"w" : (0, -1), "a" : (-1, 0), "s" : (0, 1), "d" : (1, 0)}
+OPPOSITE = {"w" : "s", "a" : "d", "s" : "w", "d" : "a"}
+
+def selection_and_commits (player_name, target_pos, board) :
     # Get the wanted tile of the player.
-    target_pos = (player_pos[0],player_pos[1])
+    target_pos = (target_pos[0], target_pos[1])
 
     # If the player is is interacting with a cell that does not exist, return.
-    if target_pos not in board:
-        print("\nThere is nothing in this cell.")
+    if target_pos not in board :
+        print("There is nothing in this cell.", end = "", flush = True)
         return
 
     # Get the information of the targeted cell.
     tile_data = board[target_pos]
 
     # Provide the menu.
-    print("\n" + player_name + " Target Selection.")
+    print(player_name, "Target Selection.")
     print("[1] Open the Door.")
     print("[2] Interact with Item.")
 
     # Gather the players input.
-    choice = input()
+    choice = input("> ")
 
-    if choice == '1':
-        if tile_data.get('door') is None: # If there is no door, return.
-            print("There is no door to open.")
-            return
+    if choice == "1" :
+        # Ask which side of the room the door is on.
+        print("\nWhich direction is the door?")
+        print("[W] Up, [A] Left, [S] Down, [D] Right")
+        direction = input("> ").lower()
 
-        # Gather the information about the door.
-        door_name = "Door (" + str(tile_data['door'] + ")") 
+        # "exits" is filled in by main.py: "wall", "door" (closed) or "open".
+        exits = tile_data.get("exits", {})
 
-        # Confirm that his is the action the player wants.
-        confirm = input("Confirm that this is the action you wish to proceed with. Y/N ").lower()
-
-        if confirm == 'y':
-            print("You have opened the door.")
+        if direction not in DIRECTIONS :
+            print("\nInvalid direction.", end = "", flush = True)
+        elif exits.get(direction) == "open" :
+            print("\nThat door is already open.", end = "", flush = True)
+        elif exits.get(direction) != "door" : # If there is no door on that side, return.
+            print("\nThere is no door that way.", end = "", flush = True)
         else:
-            print("Action Cancelled.")
+        # Confirm that this is the action the player wants.
+            print("\nConfirm that this is the action you wish to proceed with. Y/N")
+            confirm = input("> ").lower()
 
-    elif choice == '2':
-        if tile_data.get('item') == None: # If there is no item, return.
-            print("There is no item on this tile.")
-            return
-        # Gather the item information.
-        item_name = str(tile_data['item'])
+            if confirm == "y" :
+                exits[direction] = "open"
 
-        # Confirm that his is the action the player wants.
-        confirm = input("Confirm that this is the action you wish to proceed with. Y/N ").lower()
+                # Open the other side of the door too, so it can be walked through both ways.
+                neighbour = board.get((target_pos[0] + DIRECTIONS[direction][0], target_pos[1] + DIRECTIONS[direction][1]))
+                if neighbour is not None :
+                    neighbour["exits"][OPPOSITE[direction]] = "open"
 
-        if confirm == 'y':
-            # If the item at the tile does not match the item name, it means that the other player has taken the item.
-            if tile_data.get('item') != item_name: 
-                print("Another player has taken this item.")
-                return
-            print("You have succesfully picked the item: " + item_name)
-            # Removes the item from the board to prevent duplicate items.
-            tile_data['item'] = None 
-        else:
-            print("Action Cancelled.")
+                print("\nYou have opened the door.", end = "", flush = True)
+            else:
+                print("\nAction Cancelled.", end = "", flush = True)
 
-    else: 
-        print("\nInvalid Selection.")
+    elif choice == "2" :
+        if tile_data.get("item") == None : # If there is no item, return.
+            print("\nThere is no item on this tile.", end = "", flush = True)
 
-if __name__ == "__main__":
-    demo_board = {
-        (0, 0): {'door': None, 'item': 'Gold Coin'},
-        (0, 1): {'door': 'Wooden Door', 'item': None},
-        (1, 1): {'door': None, 'item': None}
-    }
+        else:    
+            # Gather the item information.
+            item_name = tile_data["item"]
 
-    print("--- DEMO 1: Interacting with an Item ---")
-    selection_and_commits("Player 1", (0, 0), demo_board)
+            # Confirm that this is the action the player wants.
+            print("\nConfirm that this is the action you wish to proceed with. Y/N")
+            confirm = input("> ").lower()
 
-    print("\nBoard state at (0, 0) after pick up:", demo_board[(0, 0)])
+            if confirm == "y" :
+                # If the item at the tile does not match the item name, it means that the other player has taken the item.
+                if tile_data.get("item") != item_name :
+                    print("\nAnother player has taken this item.", end = "", flush = True)
+                else:
+                    print("\nYou have succesfully picked the item:", item_name, end = "", flush = True)
 
-    print("\n--- DEMO 2: Interacting with an Empty Tile ---")
-    selection_and_commits("Player 1", (1, 1), demo_board)
+           # Removes the item from the board to prevent duplicate items.
+                    tile_data["item"] = None
+            else :
+                print("\nAction Cancelled.", end = "", flush = True)
+    else :
+        print("\nInvalid Selection.", end = "", flush = True)

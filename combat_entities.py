@@ -1,114 +1,146 @@
-"""Sami F9-F12: combat actors and their persistent combat stats."""
-from __future__ import annotations
-from dataclasses import dataclass, field
+# Written by Samuel Sileshi (Sami) - F9 Core Combat, F11 Enemies and Elite Enemies, F12 Boss System
+#
+# WHAT THIS FILE DOES
+#   Holds every "thing that fights" in a combat room, using one small class family (OOP):
+#     Fighter -> shared HP / damage / burn logic for everybody
+#     Hero    -> wraps the team's playerstats.Player so combat uses (and writes back) their real stats
+#     Enemy   -> a monster built from combat_enemies.json
+#     Boss    -> an Enemy that enrages once at half health
+#   It also reads the enemy templates from combat_enemies.json (file I/O) and builds scaled enemies.
+#
+# WHAT IT ACCOMPLISHES
+#   Combat never keeps its own copy of the player: it reads Wilson's Player before a fight and
+#   writes HP / focus back after it, and potions come straight out of the player's inventory.
+#
+# WHAT TEAMMATES CAN CALL
+#   create_enemy(enemy_type, round_number, difficulty) -> Enemy or Boss, ready to fight
+#   Hero(player)                                       -> combat wrapper around a playerstats.Player
+
+import json
+import os
 import random
 
-@dataclass
-class Combatant:
-    name: str
-    max_health: int
-    attack: int
-    defense: int = 0
-    parry_chance: int = 20
-    perfect_parry_chance: int = 20
-    health: int | None = None
-    status_effects: dict[str, int] = field(default_factory=dict)
+# How hard each difficulty makes enemies (multiplies their HP / attack / defense).
+DIFFICULTY_MULTIPLIERS = {"rookie"         : 0.85,
+                          "adventurer"     : 1.00,
+                          "dungeon master" : 1.20}
 
-    def __post_init__(self):
-        if self.health is None:
-            self.health = self.max_health
-        self.health = max(0, min(self.max_health, self.health))
+MAX_FOCUS = 50    # focus regained by attacking never goes above this
+BURN_DAMAGE = 6   # damage a burning fighter takes at the start of each of its turns
+
+# Base class: anything with HP that can hit and be hit.
+class Fighter :
+    def __init__ (self, name, max_hp, attack, defense) :
+        self.name = name
+        self.max_hp = max_hp
+        self.hp = max_hp
+        self.attack = attack
+        self.defense = defense
+        self.burn_turns = 0
 
     @property
-    def alive(self):
-        return self.health > 0
+    def alive (self) :
+        return self.hp > 0
 
-    def take_damage(self, amount: int) -> int:
-        amount = max(0, int(amount))
-        actual = min(self.health, amount)
-        self.health -= actual
-        return actual
+    # Lose up to `amount` HP and return how much was really lost (never below 0).
+    def take_damage (self, amount) :
+        lost = min(self.hp, max(0, int(amount)))
+        self.hp -= lost
 
-    def heal(self, amount: int) -> int:
-        healed = min(max(0, amount), self.max_health - self.health)
-        self.health += healed
-        return healed
+        return lost
 
-    def apply_status(self, name: str, turns: int):
-        if turns > 0:
-            self.status_effects[name] = max(turns, self.status_effects.get(name, 0))
+    # Gain up to `amount` HP and return how much was really healed (never above max).
+    def heal (self, amount) :
+        gained = min(self.max_hp - self.hp, max(0, int(amount)))
+        self.hp += gained
 
-    def tick_statuses(self) -> list[str]:
-        """Apply poison/burn and decrease durations; called at start of turn."""
-        messages = []
-        for status, duration in list(self.status_effects.items()):
-            if status in {"poison", "burn"} and self.alive:
-                damage = self.take_damage(4 if status == "poison" else 6)
-                messages.append(f"{self.name} takes {damage} {status} damage.")
-            if duration <= 1:
-                del self.status_effects[status]
-            else:
-                self.status_effects[status] = duration - 1
-        return messages
+        return gained
 
-@dataclass
-class CombatPlayer(Combatant):
-    focus: int = 50
-    max_focus: int = 50
-    special: int = 28
-    potions: int = 2
-    coins: int = 0
-    score: int = 0
-    enemies_defeated: int = 0
-    bosses_defeated: int = 0
+    # Burn hurts at the start of the fighter's turn and wears off after a few turns.
+    def tick_burn (self) :
+        if self.burn_turns <= 0 :
+            return None
 
-    @classmethod
-    def from_team_stats(cls, stats: dict) -> "CombatPlayer":
-        """Adapt team player statistics without editing the team module."""
-        return cls(name=stats.get("username", stats.get("name", "Hero")),
-                   max_health=stats.get("max_hp", stats.get("max_health", 100)),
-                   health=stats.get("hp", stats.get("health", 100)),
-                   attack=stats.get("attack", 15), defense=stats.get("defense", 3),
-                   focus=stats.get("focus", 50), coins=stats.get("coins", 0),
-                   score=stats.get("renown", stats.get("score", 0)),
-                   enemies_defeated=stats.get("enemies_defeated", 0),
-                   bosses_defeated=stats.get("bosses_defeated", 0))
+        self.burn_turns -= 1
 
-    def update_team_stats(self, stats: dict):
-        """Copy combat-related statistics into the team player dictionary."""
-        hp_key = "hp" if "hp" in stats else "health"
-        stats[hp_key] = self.health
-        for key, value in (("focus", self.focus), ("coins", self.coins),
-                           ("enemies_defeated", self.enemies_defeated),
-                           ("bosses_defeated", self.bosses_defeated)):
-            if key in stats:
-                stats[key] = value
-        if "renown" in stats:
-            stats["renown"] = self.score
-        elif "score" in stats:
-            stats["score"] = self.score
+        return f"{self.name} burns for {self.take_damage(BURN_DAMAGE)} damage."
 
-    def drink_potion(self) -> int:
-        if self.potions <= 0 or self.health == self.max_health:
-            return 0
-        healed = self.heal(30)
-        self.potions -= 1
-        return healed
+# The player's side of a fight. Reads Wilson's Player in, writes the results back with sync().
+class Hero (Fighter) :
+    SPECIAL_COST = 15   # focus needed for a special attack
+    SPECIAL_BONUS = 13  # special hits this much harder than a normal attack
 
-@dataclass
-class Enemy(Combatant):
-    enemy_type: str = "normal"
-    special_chance: int = 10
-    reward: int = 25
-    skill_name: str = "Power strike"
-    reward_claimed: bool = False
+    def __init__ (self, player) :
+        # player.attack / player.defense already include equipped gear (inventory.py adds it).
+        super().__init__(player.username, player.maxhp, player.attack, player.defense)
+        self.player = player
+        self.hp = player.hp
+        self.focus = player.focus
+        self.damage_dealt = 0  # used to split boss rewards fairly in co-op fights
 
-    def attack_cue(self, rng: random.Random) -> tuple[int, str]:
-        is_special = rng.randint(1, 100) <= self.special_chance
-        damage = rng.randint(max(1, self.attack - 2), self.attack + 2)
-        return (int(damage * 1.5), self.skill_name) if is_special else (damage, "Basic strike")
+    # Healing items in the player's real inventory (items.json type "healing").
+    def potions (self) :
+        return [item for item in self.player.inventory if item.get("type") == "healing"]
 
-@dataclass
-class Boss(Enemy):
-    enemy_type: str = "boss"
-    skill_name: str = "Crushing boss strike"
+    # Drink the first healing item: it is removed from the inventory and heals its "value".
+    def drink_potion (self) :
+        potion = self.potions()[0]
+        self.player.inventory.remove(potion)
+
+        return self.heal(potion["value"])
+
+    def gain_focus (self, amount) :
+        self.focus = max(self.focus, min(MAX_FOCUS, self.focus + amount))
+
+    # Copy the combat results back onto the team's Player object.
+    def sync (self) :
+        self.player.hp = self.hp
+        self.player.focus = self.focus
+
+class Enemy (Fighter) :
+    def __init__ (self, name, max_hp, attack, defense, parry_chance, special_chance, reward, enemy_type = "normal", skill = "power strike") :
+        super().__init__(name, max_hp, attack, defense)
+        self.parry_chance = parry_chance      # % chance to block part of a hero's hit
+        self.special_chance = special_chance  # % chance to use its skill instead of a basic strike
+        self.reward = reward                  # renown given when it is beaten
+        self.enemy_type = enemy_type
+        self.skill = skill
+
+    # Called at the start of the enemy's turn; only the Boss does anything here.
+    def before_turn (self) :
+        return None
+
+# F12: a boss fights like an enemy but enrages once when it drops to half health.
+class Boss (Enemy) :
+    def __init__ (self, *args, **kwargs) :
+        super().__init__(*args, enemy_type = "boss", skill = "crushing boss strike", **kwargs)
+        self.enraged = False
+
+    def before_turn (self) :
+        if not self.enraged and self.hp <= self.max_hp // 2 :
+            self.enraged = True
+            self.attack = int(self.attack * 1.25)
+            self.special_chance += 15
+
+            return f"{self.name} ENRAGES! Its attacks grow stronger."
+
+        return None
+
+# File I/O: enemy stats live in combat_enemies.json so they can be tuned without touching code.
+def load_enemy_templates (path = None) :
+    path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "combat_enemies.json")
+
+    with open(path, encoding = "utf-8") as file :
+        return json.load(file)
+
+ENEMY_TEMPLATES = load_enemy_templates()
+
+# F11: pick a random enemy of the given type and scale it by difficulty and round (+8% per round).
+def create_enemy (enemy_type = "normal", round_number = 1, difficulty = "adventurer") :
+    template = random.choice(ENEMY_TEMPLATES[enemy_type])
+    scale = DIFFICULTY_MULTIPLIERS[difficulty] * (1 + 0.08 * (round_number - 1))
+    enemy_class = Boss if enemy_type == "boss" else Enemy
+    extra = {} if enemy_type == "boss" else {"enemy_type" : enemy_type}
+
+    return enemy_class(template["name"], max(1, int(template["health"] * scale)), max(1, int(template["attack"] * scale)),
+                       int(template["defense"] * scale), template["parry_chance"], template["special_chance"], template["reward"], **extra)

@@ -91,7 +91,7 @@ changed and how you tested it.
 
 | Student | AI tool(s) used | Used it for | Generated code? Where, and how you verified it |
 |---------|-----------------|-------------|-----------------------------------------------|
-| <name>  |                 |             |                                               |
+| Samuel S | Claude         |  Simplified my combat slice (9 files to 3) --verified with tests and 				proofreading |
 | <name>  |                 |             |                                               |
 | <name>  |                 |             |                                               |
 | <name>  |                 |             |                                               |

@@ -1,211 +1,319 @@
-"""Sami F9-F12: combat controller and backward-compatible integration API.
+# Written by Samuel Sileshi (Sami) - F9 Core Combat, F10 Parry, F11 Enemies / Elites, F12 Boss System
+#
+# WHAT THIS FILE DOES
+#   Runs one terminal fight behind a door, from the first hit to the rewards:
+#     - turn order is a QUEUE (collections.deque): heroes and the enemy take turns until one side falls
+#     - the hero picks Attack / Special / Potion / Inspect, or "Auto", which uses a GREEDY choice
+#     - the enemy also plays greedily: it always hits the hero with the lowest HP
+#     - bosses can pull the second player into a co-op fight (chosen by a small recursive function)
+#     - the room has a time limit, using Ibrahim's timers.Timer
+#     - winners get renown + coins, and the door is marked completed using Youssouf's Door fields
+#     - when online (main.py --server), the fight's damage is also sent to the shared world boss (combat_net.py)
+#
+# WHAT IT ACCOMPLISHES
+#   Opening a door on the map now means beating what is behind it. Winning counts towards the
+#   doors needed for the escape door (escape_sys.py), and every stat change lands on the real
+#   playerstats.Player objects, so Stats / Inventory / Shop all see the result.
+#
+# WHAT TEAMMATES CAN CALL
+#   fight_door(player, door, partner, round_number, difficulty) -> True if the room was cleared
+#   random_door_type(round_number)                              -> "Combat", "Elite" or "Boss" for a new Door
+#   greedy_action(hero, enemy)                                  -> best move right now (e.g. for an AI player)
+#
+# RUN ON ITS OWN (practice fight):
+#   python combat.py --enemy boss --round 3 --difficulty rookie --coop
 
-Concrete enemy templates live in combat_enemies.json.
-Combat sessions can be saved to JSON using --combat-save PATH.
-"""
-from __future__ import annotations
-from dataclasses import dataclass, field
-import json
-from pathlib import Path
+import argparse
 import random
-import time
-from typing import Callable
-from combat_entities import Combatant, CombatPlayer, Enemy, Boss
-from combat_encounters import (EncounterFactory, recursive_boss_fate,
-    DIFFICULTY_MULTIPLIERS, NORMAL_ENEMIES, ELITE_ENEMIES, BOSSES)
-from combat_parry import ParrySystem
+from collections import deque
 
-@dataclass
-class CombatResult:
-    won: bool
-    reason: str
-    turns: int
-    coins: int = 0
-    score: int = 0
-    contributions: dict[str, int] = field(default_factory=dict)
+import combat_net
+from combat_entities import Hero, create_enemy
+from combat_parry import enemy_parry, mitigate, timed_parry
+from timers import Timer
 
-class CombatEngine:
-    """One combat session; UI-free turn resolution, with optional CLI presenter."""
-    SPECIAL_COST = 15
+# How long a combat room lasts before the hero is pushed out (seconds).
+ROOM_SECONDS = {"rookie" : 150, "adventurer" : 120, "dungeon master" : 90}
 
-    def __init__(self, player: CombatPlayer, enemy: Enemy, difficulty="adventurer",
-                 rng: random.Random | None = None, timeout_seconds: float = 180,
-                 clock: Callable[[], float] = time.monotonic):
-        if difficulty not in DIFFICULTY_MULTIPLIERS:
-            raise ValueError("Invalid difficulty")
-        self.player, self.enemy, self.difficulty = player, enemy, difficulty
-        self.rng = rng or random.Random()
-        self.parry = ParrySystem(self.rng)
-        self.timeout_seconds = timeout_seconds
-        self.clock = clock
-        self.started = clock()
-        self.turns = 0
-        self.log: list[str] = []
-        self.contributions: dict[str, int] = {player.name: 0}
-        self.result: CombatResult | None = None
+# Bonus coins on top of the base 12-22 for tougher enemies.
+COIN_BONUS = {"normal" : 0, "elite" : 15, "boss" : 40}
 
-    def _say(self, message):
-        self.log.append(message)
+# Pick what kind of door a freshly opened door is. Bosses only show up from round 3 on.
+def random_door_type (round_number = 1) :
+    roll = random.randint(1, 100)
 
-    def _finish(self, won: bool, reason: str):
-        if self.result is not None:
-            return self.result
-        coins = score = 0
-        if won and not self.enemy.reward_claimed:
-            score = self.enemy.reward
-            coins = self.rng.randint(5, 12) + (20 if isinstance(self.enemy, Boss) else 8 if self.enemy.enemy_type == "elite" else 0)
-            self.player.score += score
-            self.player.coins += coins
-            self.player.enemies_defeated += 1
-            if isinstance(self.enemy, Boss):
-                self.player.bosses_defeated += 1
-            self.enemy.reward_claimed = True
-        self.result = CombatResult(won, reason, self.turns, coins, score, self.contributions.copy())
-        self._say(f"Combat ended: {reason}. Reward: {score} score, {coins} coins.")
-        return self.result
+    if round_number >= 3 and roll <= 10 :
+        return "Boss"
 
-    def step(self, action: str, parry_attempt=True) -> CombatResult | None:
-        """Perform one turn. Invalid actions never consume a turn."""
-        if self.result:
-            return self.result
-        if self.clock() - self.started >= self.timeout_seconds:
-            return self._finish(False, "timeout")
-        if not self.player.alive:
-            return self._finish(False, "player defeated")
-        if not self.enemy.alive:
-            return self._finish(True, "enemy defeated")
-        if action not in {"attack", "special", "potion", "inspect"}:
-            raise ValueError("Use attack, special, potion, or inspect")
-        if action == "inspect":
-            self._say(f"{self.enemy.name}: HP={self.enemy.health}, attack={self.enemy.attack}, defense={self.enemy.defense}, effects={self.enemy.status_effects}")
-            return None
-        if action == "special" and self.player.focus < self.SPECIAL_COST:
-            self._say("Not enough focus.")
-            return None
-        if action == "potion" and (self.player.potions <= 0 or self.player.health >= self.player.max_health):
-            self._say("No usable potion or health already full.")
-            return None
-        self.turns += 1
-        for message in self.player.tick_statuses():
-            self._say(message)
-        if not self.player.alive:
-            return self._finish(False, "status damage")
-        if action == "potion":
-            self._say(f"{self.player.name} heals {self.player.drink_potion()} HP.")
-        else:
-            if action == "special":
-                self.player.focus -= self.SPECIAL_COST
-                raw = self.rng.randint(max(1, self.player.special - 4), self.player.special + 4)
-            else:
-                raw = self.rng.randint(max(1, self.player.attack - 2), self.player.attack + 2)
-                self.player.focus = min(self.player.max_focus, self.player.focus + 5)
-            parry = self.parry.resolve(self.enemy, difficulty=self.difficulty)
-            actual = self.enemy.take_damage(max(0, self.parry.mitigate(raw, parry) - self.enemy.defense))
-            self.contributions[self.player.name] += actual
-            self._say(f"{self.player.name} uses {action}: {actual} damage. Enemy parry: {parry}.")
-            if action == "special" and actual and self.rng.randint(1, 100) <= 20:
-                self.enemy.apply_status("burn", 2)
-                self._say(f"{self.enemy.name} is burning (2 turns).")
-        if not self.enemy.alive:
-            return self._finish(True, "enemy defeated")
-        for message in self.enemy.tick_statuses():
-            self._say(message)
-        if not self.enemy.alive:
-            return self._finish(True, "enemy defeated")
-        raw, cue = self.enemy.attack_cue(self.rng)
-        self._say(f"Attack cue: {self.enemy.name} prepares {cue}!")
-        parry = self.parry.resolve(self.player, parry_attempt, self.difficulty)
-        actual = self.player.take_damage(max(0, self.parry.mitigate(raw, parry) - self.player.defense))
-        self._say(f"{self.enemy.name} deals {actual} damage. Player parry: {parry}.")
-        if parry == "perfect":
-            counter = self.enemy.take_damage(5)
-            self.contributions[self.player.name] += counter
-            self._say(f"Perfect parry counterattack: {counter} damage!")
-        if not self.player.alive:
-            return self._finish(False, "player defeated")
-        if not self.enemy.alive:
-            return self._finish(True, "enemy defeated")
-        return None
+    if round_number >= 2 and roll <= 35 :
+        return "Elite"
 
-    def serialize(self) -> dict:
-        """Combat-only snapshot. Never saves the whole team's game state."""
-        from dataclasses import asdict
-        return {"version": 1, "difficulty": self.difficulty,
-                "player": asdict(self.player), "enemy": asdict(self.enemy),
-                "turns": self.turns, "contributions": self.contributions,
-                "remaining_seconds": max(0., self.timeout_seconds - (self.clock() - self.started)),
-                "result": asdict(self.result) if self.result else None}
+    return "Combat"
 
-    def save(self, path: str | Path):
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(self.serialize(), indent=2), encoding="utf-8")
+# Turn the team's door_type text ("Combat", "Elite", "Boss", ...) into an enemy category.
+def enemy_type_for (door) :
+    door_type = str(getattr(door, "door_type", "")).lower()
 
-    @classmethod
-    def load(cls, path: str | Path, rng=None, clock=time.monotonic):
-        try:
-            data = json.loads(Path(path).read_text(encoding="utf-8"))
-            if data["version"] != 1:
-                raise ValueError("Unsupported combat save version")
-            player = CombatPlayer(**data["player"])
-            enemy_data = data["enemy"]
-            enemy = (Boss if enemy_data["enemy_type"] == "boss" else Enemy)(**enemy_data)
-            engine = cls(player, enemy, data["difficulty"], rng=rng,
-                         timeout_seconds=float(data["remaining_seconds"]), clock=clock)
-            engine.turns = int(data["turns"])
-            engine.contributions = dict(data["contributions"])
-            if data["result"] is not None:
-                engine.result = CombatResult(**data["result"])
-            return engine
-        except (OSError, KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
-            raise ValueError(f"Cannot load combat save: {exc}") from exc
+    if "boss" in door_type :
+        return "boss"
 
-def run_door_combat(player_stats: dict, round_number=1, difficulty="adventurer",
-                    enemy_type=None, action_provider=None, rng=None) -> CombatResult:
-    """Integration hook for door owner; adapters avoid editing their code."""
-    rng = rng or random.Random()
-    player = CombatPlayer.from_team_stats(player_stats)
-    enemy = EncounterFactory(rng).roll(round_number, difficulty, enemy_type)
-    engine = CombatEngine(player, enemy, difficulty, rng)
-    result = play_terminal(engine, action_provider)
-    player.update_team_stats(player_stats)
-    return result
+    return "elite" if "elite" in door_type else "normal"
 
-def play_terminal(engine: CombatEngine, action_provider=None) -> CombatResult:
-    """Text interface; action_provider is injectable for automated tests."""
-    choose = action_provider or input
-    print(f"\nEncounter: {engine.enemy.name} [{engine.enemy.enemy_type}]")
-    seen = 0
-    while engine.result is None:
-        p, e = engine.player, engine.enemy
-        print(f"\n{p.name}: {p.health}/{p.max_health} HP, {p.focus} Focus, {p.potions} potions")
-        print(f"{e.name}: {e.health}/{e.max_health} HP | Turn {engine.turns + 1}")
-        raw = choose("[1] Attack [2] Special (15 focus) [3] Potion [4] Inspect: ").strip()
-        action = {"1": "attack", "2": "special", "3": "potion", "4": "inspect"}.get(raw)
-        if action is None:
-            print("Invalid selection.")
-            continue
-        engine.step(action)
-        for message in engine.log[seen:]:
-            print(message)
-        seen = len(engine.log)
-    return engine.result
+# Recursion: the entrant (index 0) always fights the boss, every other hero joins on a coin flip.
+def pick_boss_team (heroes, index = 0) :
+    if index >= len(heroes) :
+        return []
 
-def combat_demo(name="Player 1", difficulty="adventurer", enemy_type="normal",
-                round_number=1, seed=None, load=None, save=None):
-    rng = random.Random(seed)
-    if load:
-        engine = CombatEngine.load(load, rng=rng)
-    else:
-        engine = CombatEngine(CombatPlayer(name=name, max_health=100, attack=15, defense=3,
-                                           parry_chance=35, perfect_parry_chance=25),
-                              EncounterFactory(rng).create(round_number, difficulty, enemy_type),
-                              difficulty, rng)
-    try:
-        return play_terminal(engine)
-    finally:
-        if save:
-            engine.save(save)
+    joins = index == 0 or random.random() < 0.5
 
-if __name__ == "__main__":
-    combat_demo()
+    return ([heroes[index]] if joins else []) + pick_boss_team(heroes, index + 1)
+
+# GREEDY: take the move that is best *right now* without planning ahead.
+#   1. if a hit can finish the enemy this turn, take the kill
+#   2. if the enemy's strongest hit could knock us out, drink a potion
+#   3. otherwise deal the most damage possible (special if we have the focus)
+def greedy_action (hero, enemy) :
+    attack_damage = max(0, hero.attack - enemy.defense)
+    special_damage = max(0, hero.attack + Hero.SPECIAL_BONUS - enemy.defense)
+    can_special = hero.focus >= Hero.SPECIAL_COST
+
+    if attack_damage >= enemy.hp :
+        return "attack"
+
+    if can_special and special_damage >= enemy.hp :
+        return "special"
+
+    worst_hit = int((enemy.attack + 2) * 1.5) - hero.defense
+
+    if hero.potions() and hero.hp <= worst_hit and hero.hp < hero.max_hp :
+        return "potion"
+
+    return "special" if can_special else "attack"
+
+# Ask the hero what to do. Invalid choices and Inspect do not use up the turn.
+def choose_action (hero, enemy) :
+    actions = {"1" : "attack", "2" : "special", "3" : "potion", "4" : "inspect", "5" : "auto"}
+
+    while True :
+        print(f"\n{hero.name}'s move - [1] Attack  [2] Special ({Hero.SPECIAL_COST} focus)  "
+              f"[3] Potion ({len(hero.potions())} left)  [4] Inspect  [5] Auto (greedy)")
+        action = actions.get(input("> ").strip())
+
+        if action == "auto" :
+            action = greedy_action(hero, enemy)
+            print(f"Auto picks: {action}")
+
+        if action is None :
+            print("Invalid choice.")
+        elif action == "inspect" :
+            print(f"{enemy.name} [{enemy.enemy_type}] - HP {enemy.hp}/{enemy.max_hp}, ATK {enemy.attack}, DEF {enemy.defense}, "
+                  f"parry {enemy.parry_chance}%, burning {enemy.burn_turns} turn(s)")
+        elif action == "special" and hero.focus < Hero.SPECIAL_COST :
+            print("Not enough focus.")
+        elif action == "potion" and not hero.potions() :
+            print("You have no healing potions.")
+        elif action == "potion" and hero.hp >= hero.max_hp :
+            print("Your HP is already full.")
+        else :
+            return action
+
+# One hero turn: drink a potion, or attack (the enemy may parry by chance).
+def hero_turn (hero, enemy, difficulty) :
+    action = choose_action(hero, enemy)
+
+    if action == "potion" :
+        print(f"{hero.name} drinks a potion and heals {hero.drink_potion()} HP.")
+        return
+
+    # Special costs focus and hits harder; a normal attack builds focus back up.
+    if action == "special" :
+        hero.focus -= Hero.SPECIAL_COST
+        damage = hero.attack + Hero.SPECIAL_BONUS + random.randint(-4, 4)
+    else :
+        hero.gain_focus(5)
+        damage = hero.attack + random.randint(-2, 2)
+
+    parry = enemy_parry(enemy, difficulty)
+    dealt = enemy.take_damage(max(0, mitigate(damage, parry) - enemy.defense))
+    hero.damage_dealt += dealt
+    print(f"{hero.name} uses {action} for {dealt} damage." + ("" if parry == "missed" else f" ({enemy.name} {parry} parry)"))
+
+    # Specials that land have a 25% chance to set the enemy on fire for 2 turns.
+    if action == "special" and dealt and random.randint(1, 100) <= 25 :
+        enemy.burn_turns = 2
+        print(f"{enemy.name} is burning!")
+
+# One enemy turn: greedily target the weakest hero, telegraph the attack, and let them parry.
+def enemy_turn (enemy, heroes, difficulty) :
+    rage = enemy.before_turn()
+
+    if rage :
+        print(rage)
+
+    target = min((hero for hero in heroes if hero.alive), key = lambda hero : hero.hp)
+    basic = enemy.attack + random.randint(-2, 2)
+    skill = int(basic * 1.5)
+
+    # Greedy skill use: always use the skill if only the skill would knock the target out.
+    use_skill = random.randint(1, 100) <= enemy.special_chance or (basic - target.defense < target.hp <= skill - target.defense)
+    damage = skill if use_skill else basic
+    print(f"\n{enemy.name} prepares {enemy.skill if use_skill else 'a basic strike'} against {target.name}!")
+
+    parry = timed_parry(difficulty)
+    taken = target.take_damage(max(0, mitigate(damage, parry) - target.defense))
+    print(f"\n{target.name}: {parry} parry, takes {taken} damage.")
+
+    # A perfect parry also counterattacks and gives focus back.
+    if parry == "perfect" :
+        counter = enemy.take_damage(5)
+        target.damage_dealt += counter
+        target.gain_focus(5)
+        print(f"Perfect parry counterattack: {counter} damage, +5 focus!")
+
+    if not target.alive :
+        print(f"{target.name} has fallen!")
+
+# Split the enemy's renown and coins by damage dealt, then mark the door as completed.
+def give_rewards (enemy, team, entrant, door) :
+    coins = random.randint(12, 22) + COIN_BONUS[enemy.enemy_type]
+    total_damage = sum(hero.damage_dealt for hero in team) or 1
+
+    for hero in team :
+        share = hero.damage_dealt / total_damage if len(team) > 1 else 1
+        hero.player.renown += round(enemy.reward * share)
+        hero.player.coins += round(coins * share)
+        hero.player.defeat_enemy()
+
+        if enemy.enemy_type == "boss" :
+            hero.player.defeat_boss()
+
+        print(f"{hero.name} earns {round(enemy.reward * share)} renown and {round(coins * share)} coins.")
+
+    # The door's own score only goes to the player who opened it, and only once.
+    if door is not None :
+        if not door.reward_given :
+            entrant.player.renown += door.score_reward
+            door.reward_given = True
+            print(f"{entrant.name} clears {door.name} for +{door.score_reward} renown!")
+
+        door.completed = True
+        door.completed_by = entrant.name
+
+    entrant.player.complete_door()
+
+# Write HP / focus back to the team's Player. A knocked-out player uses a revival if they have one.
+def finish_hero (hero) :
+    hero.sync()
+
+    if hero.player.hp > 0 :
+        return
+
+    if hero.player.check_revival() :
+        print(f"{hero.name} uses a revival and is back at full HP!")
+    else :
+        hero.player.hp = 1
+        print(f"{hero.name} crawls out of the room with 1 HP.")
+
+# MAIN ENTRY POINT for the team: fight whatever is behind `door`.
+#   player       - the playerstats.Player who opened the door
+#   door         - a door.Door (its door_type picks normal / elite / boss); may be None for a practice fight
+#   partner      - the other playerstats.Player; only used if a boss pulls them into a co-op fight
+#   round_number - game.round, makes enemies 8% stronger each round
+#   difficulty   - "rookie", "adventurer" or "dungeon master"
+#   Returns True if the room was cleared, False if the hero lost or ran out of time.
+def fight_door (player, door = None, partner = None, round_number = 1, difficulty = "adventurer") :
+    if door is not None and door.completed :
+        print(f"{door.name} was already cleared by {door.completed_by}.")
+        return True
+
+    enemy_type = enemy_type_for(door)
+    enemy = create_enemy(enemy_type, round_number, difficulty)
+    entrant = Hero(player)
+    team = [entrant]
+
+    # F12 Boss Fate: a boss may drag the other player in; the boss gets 60% more HP for co-op.
+    if enemy_type == "boss" and partner is not None :
+        team = pick_boss_team([entrant, Hero(partner)])
+
+        if len(team) > 1 :
+            enemy.max_hp = enemy.hp = int(enemy.max_hp * 1.6)
+            print(f"\nBOSS FATE: {partner.username} is pulled into the fight! Co-op battle!")
+
+    print(f"\n==== {door.name if door else 'Practice Room'}: {enemy.name} [{enemy_type}] ====")
+    print(f"You have {ROOM_SECONDS[difficulty]} seconds to clear this room.")
+
+    # Data structure: a queue of fighters. Pop the front, let them act, put them at the back.
+    turn_queue = deque(team + [enemy])
+    timer = Timer(ROOM_SECONDS[difficulty] / 60)  # Ibrahim's Timer works in minutes
+    won = False
+
+    while True :
+        if timer.is_finished() :
+            print("\nThe room's timer ran out! You are pushed back out.")
+            break
+
+        fighter = turn_queue.popleft()
+
+        if not fighter.alive :
+            continue  # knocked-out heroes leave the queue for good
+
+        burn = fighter.tick_burn()
+
+        if burn :
+            print(burn)
+
+        if fighter.alive :
+            if fighter is enemy :
+                enemy_turn(enemy, team, difficulty)
+            else :
+                print(f"\n{' | '.join(f'{hero.name} {hero.hp}/{hero.max_hp} HP, {hero.focus} focus' for hero in team)}"
+                      f" || {enemy.name} {enemy.hp}/{enemy.max_hp} HP")
+                hero_turn(fighter, enemy, difficulty)
+
+            turn_queue.append(fighter)
+
+        if not enemy.alive :
+            print(f"\n{enemy.name} is defeated!")
+            give_rewards(enemy, team, entrant, door)
+            won = True
+            break
+
+        if not any(hero.alive for hero in team) :
+            print("\nYour party has been defeated.")
+            break
+
+    # The door remembers who failed it (Youssouf's Door.failed_by); it stays open to try again.
+    if not won and door is not None and player.username not in door.failed_by :
+        door.failed_by.append(player.username)
+
+    # Online (only if main.py was started with --server): every hero's damage also hits the shared world boss.
+    for hero in team :
+        combat_net.report_fight(hero, enemy, won)
+        finish_hero(hero)
+
+    return won
+
+# Command-line args: run a practice fight without starting the whole game.
+if __name__ == "__main__" :
+    from door import Door
+    from playerstats import Player
+
+    parser = argparse.ArgumentParser(description = "Sami's combat practice room")
+    parser.add_argument("--enemy", choices = ["normal", "elite", "boss"], default = "normal", help = "What is behind the door.")
+    parser.add_argument("--round", type = int, default = 1, help = "Game round (enemies get 8%% stronger each round).")
+    parser.add_argument("--difficulty", choices = list(ROOM_SECONDS), default = "adventurer")
+    parser.add_argument("--coop", action = "store_true", help = "Add Player 2 so a boss can pull them in.")
+    parser.add_argument("--seed", type = int, help = "Fix the random numbers to replay the same fight.")
+    parser.add_argument("--server", help = "HOST:PORT of server.py, to hit the online world boss too.")
+    args = parser.parse_args()
+
+    if args.server :
+        combat_net.connect(args.server)
+
+    random.seed(args.seed)
+    hero, partner = Player("Player 1"), Player("Player 2")
+    hero.inventory = [{"name" : "Healing Potion", "type" : "healing", "rarity" : "Common", "price" : 20, "value" : 30}] * 2
+
+    result = fight_door(hero, Door("Practice Door", args.enemy.title()), partner if args.coop else None, args.round, args.difficulty)
+    print("\nRESULT:", "Victory" if result else "Defeat")
+    hero.display_stats()

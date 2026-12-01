@@ -2,46 +2,123 @@
 import json
 INVENTORY_CAPACITY = 5
 
-def load_items(path): 
-    with open(path) as f: #Open the json file, and converts the items into list of dictionaries 
+def load_items (path) :
+    with open(path) as f : # Open the JSON file, and converts the items into list of dictionaries
         return json.load(f)
 
-def count_item(inventory, name):
-    if not inventory: # No items left to check
+def count_item (inventory, name) :
+    if not inventory : # No items left to check
         return 0
-    if inventory[0]["name"] == name: # If the very first item is the item we are looking for
-        return 1 + count_item(inventory[1:],name) # Count 1 and then add the amount in the rest of the list
-    return count_item(inventory[1:],name) #If the first item we checked isnt the one we are looking for, keep looking
 
-def display_equipment_and_inventory(inventory: list, equipment: dict):
-    print("\nEquipped Gear")
-    for slot, item in equipment.items(): # Goes through each equipment slot
-        if item: # Checks if the item is there 
+    if inventory[0]["name"] == name : # If the very first item is the item we are looking for
+        return 1 + count_item(inventory[1:], name) # Count 1 and then add the amount in the rest of the list
+
+    return count_item(inventory[1:], name) #If the first item we checked isnt the one we are looking for, keep looking
+
+def display_equipment_and_inventory (inventory : list, equipment : dict) :
+    print("Equipped Gear")
+
+    for slot, item in equipment.items() : # Goes through each equipment slot
+        if item : # Checks if the item is there
             name = item["name"] # Get the item name
-        else: # If the item is not there, return empty
+        else : # If the item is not there, return empty
             name = "Empty"
+
         print(slot + ": " + name)
 
-    print("\n Inventory (" + str(len(inventory)) + "/" + str(INVENTORY_CAPACITY) + ")")
-    if not inventory: # If it is not in the inventory, return empty
+    print("\nInventory (" + str(len(inventory)) + "/" + str(INVENTORY_CAPACITY) + ")")
+
+    if not inventory : # If it is not in the inventory, return empty
         print("Empty")
-    else:
-        index = 1
-        for item in inventory:
-            print(str(index) + ". " + item["name"] + " (" + item["rarity"] + " " + item["type"] + ")")
-            index += 1
+    else :
+        for i in range(len(inventory)) :
+            print(str(i + 1) + ".", inventory[i]["name"], "(" + inventory[i]["rarity"], inventory[i]["type"] + ")")
 
-if __name__ == "__main__":
-    hero_equipment = {
-        "Weapon": {"name": "Iron Sword", "type": "weapon", "rarity": "Common"},
-        "Armor": None,
-    }
 
-    hero_inventory = [
-        {"name": "Steel Plate", "type": "armor", "rarity": "Rare"},
-    ]
-    display_equipment_and_inventory(hero_inventory, hero_equipment)
-    print("\nHealth Potions owned:", count_item(hero_inventory, "Health Potion"))         
+def change_gear_stat (player, slot, amount) :  # Equips armors/weapons
+    if slot == 'weapon' :
+        player.attack += amount
+    else :
+        player.defense += amount
 
-    items = load_items("items.json")
-    print("Items loaded from items.json:", len(items)) 
+def equip_item (player, item): # Equips items
+    slot = item["type"]  # Gets the type of item they want to equip
+    old_item = player.equipment[slot] # Replaces the currently equipped item with new item
+    player.inventory.remove(item)  # Remove the item from the inventory since its on the player now 
+
+    if old_item : # If there was an item equipped already 
+        change_gear_stat(player, slot, -old_item["value"]) # Remove the old items stat values
+        player.inventory.append(old_item) # Add the item to the inventory
+    player.equip_item(slot, item)  # Add the new item into the slot
+    change_gear_stat(player, slot, item["value"]) # Add the new stat values 
+
+    return "Equipped " + item["name"] + "." # Return what was equipped
+
+def unequip_item (player, slot):
+    item = player.equipment[slot] 
+
+    if not item: 
+        return "Nothing is equipped in the " + slot + " slot."
+
+    if len(player.inventory) >= INVENTORY_CAPACITY : # Checks if the inventory can hold it
+        return "Your inventory is full."
+    change_gear_stat(player, slot, -item["value"]) # Remove the old items stat values
+    player.inventory.append(item) # Add it to inventory
+    player.equipment[slot] = None # Empty the slot
+
+    return "Unequipped " + item["name"] + "."
+
+def use_item (player, item): 
+    if item["type"] == "healing":
+        if player.hp == player.maxhp:
+            return "Your HP is already full." # If the player HP is already full 
+        player.modify_hp(item["value"]) # If its not full heal the HP 
+        message = "Used " + item["name"] + ". HP: " + str(player.hp) + "/" + str(player.maxhp) 
+    elif item["type"] == "buff" :
+        player.attack += item["value"] # Increase the players attack 
+        player.buffs.append(item["name"]) # Record the buff used
+        message = "Used " + item["name"] + ". Attack is now " + str(player.attack) 
+    elif item["type"] == "consumable" : 
+        player.revivals += item["value"] 
+        message = "Used " + item["name"] + ". Revivals: " + str(player.revivals)
+    else : 
+        return "That item can't be used."
+    player.inventory.remove(item)
+
+    return message
+
+def inventory_menu (player):
+    while True : 
+        display_equipment_and_inventory(player.inventory, player.equipment)
+
+        if not player.inventory and not any(player.equipment.values()) : # No items and no gear, nothing to do
+            return
+
+        print("\nEnter an item number to equip/use it, [1] to unequip gear, or [2] to go back.")
+        choice = input("> ").strip().lower()
+
+        if choice == '1':
+            return
+
+        if choice == '2': # Take off gear
+            print("\n[1] Weapon")
+            print("[2] Armor")
+            slot_choice = input("> ").strip()
+
+            if slot_choice == "1":
+                print("\n" + unequip_item(player, "weapon") + "\n")
+            elif slot_choice == "2":
+                print("\n" + unequip_item(player, "armor") + "\n")
+            else :
+                print("\nInvalid choice.\n")
+            continue
+
+        if not choice.isdigit() or int(choice) > len(player.inventory) :
+            print("\nInvalid choice.\n")
+            continue
+        item = player.inventory[int(choice) - 1]
+
+        if item["type"] in ("weapon", "armor") :
+            print("\n" + equip_item(player, item) + "\n")
+        else :
+            print("\n" + use_item(player, item) + "\n")
