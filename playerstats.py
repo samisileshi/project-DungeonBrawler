@@ -16,6 +16,7 @@ class Player :
         self.buffs = []
         self.debuffs = []
         self.doors_completed = 0
+        self.enemies_defeated = 0 
         self.bosses_defeated = 0
         self.minigames_won = 0
         self.revivals = 1
@@ -38,6 +39,18 @@ class Player :
             return True
 
         return False
+    
+    def complete_door (self) : 
+        self.doors_completed += 1
+
+    def defeat_enemy (self) :
+        self.enemies_defeated += 1
+
+    def defeat_boss (self) :
+        self.bosses_defeated += 1
+
+    def win_minigame (self) :
+        self.minigames_won += 1
 
     def display_stats(self) :
         print("==== " + self.username + "'s Stats ====")
@@ -61,6 +74,7 @@ class Player :
         print("Debuffs: " + str(self.debuffs))
         print("Doors Completed: " + str(self.doors_completed))
         print("Bosses Defeated: " + str(self.bosses_defeated))
+        print("Enemies Defeated: " + str(self.enemies_defeated))
         print("Minigames Won: " + str(self.minigames_won))
         print("Revivals: " + str(self.revivals), end = "", flush = True)
         
