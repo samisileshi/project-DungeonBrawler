@@ -21,11 +21,13 @@ import argparse
 from argparse import ArgumentParser, Namespace
 import json
 import os
+import threading
 
 from combat import fight_door, random_door_type # Sami: door combat (see combat.py header for what else you can call)
 from door import *
 from escape_sys import *
 from game_state import GameState as BaseGameState
+from event_log import EventLog
 
 class GameState(BaseGameState) :
     def end_game (self) -> None :
@@ -94,6 +96,15 @@ escape_system : EscapeSystem = EscapeSystem(escape_chance = args.escape_chance) 
 
 items : list[dict] = load_items("items.json") # Generates the shop 
 
+# Create the game event log.
+game_log = EventLog()
+
+# Run the event log in the background so it processes events as they happen.
+event_thread = threading.Thread(
+    target=game_log.process_events,
+    daemon=True
+)
+event_thread.start()
 
 board : dict = {(x, y) : {"door" : None, "item" : None, "shop" : False, "exits" : {}} for x in range(4) for y in range(3)} # Generates the board 
 item_tiles : list[tuple[int, int]] = [pos for pos in board if pos not in ((1, 1), (2, 1))] # Tracks each tile, so items cant spawn on players
@@ -213,6 +224,10 @@ def door_fight (player_index : int, pos : list[int], key : str) -> bool :
     if not won :
         board[tuple(pos)]["exits"][key] = "door"
         board[neighbour]["exits"][OPPOSITE[key]] = "door"
+    if won:
+        game_log.add_event("door", f"{game.players[player_index].username} completed a door.")
+    else:
+        game_log.add_event("door", f"{game.players[player_index].username} failed a door.")
 
     return won
 
@@ -278,7 +293,13 @@ def open_chest (player : Player, chest : Chest, pos : list[int]) -> None :
     if access_chest is None:
         return
 
-    print(access_chest(player, choice))
+    was_opened = chest.opened
+    response = access_chest(player, choice)
+    print(response)
+
+    # Only log the event if the chest was successfully opened now.
+    if not was_opened and chest.opened:
+        game_log.add_event("chest", response)
 
 
 # Called when a player walks into a room: traps, mystery rooms, shrines and chests do something.
@@ -433,6 +454,7 @@ while not game.is_game_over() : # Keeps playing until the game is over
 
     if not game.is_game_over():
         game.next_round()
+        game_log.add_event("round", f"Round {game.round} started.")
 
 print("\nGame over.")
 
@@ -448,5 +470,11 @@ if winner is None and p1.renown != p2.renown :
 
 print("Winner:", winner.username if winner else "Nobody - it's a tie!")
 print(f"\nEscape chance: {args.escape_chance}%")
+
+game_log.event_queue.join()
+
+# Display the complete event history.
+print("\n==== Game Event History ====")
+game_log.display()
 
 surprise_deck.save("surprises_save.json") # Obaidullah: remember this game's surprises

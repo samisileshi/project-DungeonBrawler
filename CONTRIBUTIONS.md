@@ -82,7 +82,7 @@ Samuel S - Look at combat.py for the combat function. And main.py at main() for 
 |---------|:--------------:|:------------------:|:-------:|:-----------:|
 | Wilson H|       #18      |         #19        |   N/A   |     N/A     |
 | Samuel S|   cccf611      |      cccf611       |cccf611  |    cccf611  |
-| <name>  |                |                    |         |             |
+| <Youssouf>|                |                    |         |             |
 | <name>  |                |                    |         |             |
 | <name>  |                |                    |         |             |
 
