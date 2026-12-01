@@ -16,7 +16,7 @@ from player import *
 
 from collections import deque
 from playerstats import Player
-from inventory import INVENTORY_CAPACITY, load_items, display_equipment_and_inventory
+from inventory import INVENTORY_CAPACITY, load_items, display_equipment_and_inventory, inventory_menu
 from economy import shop_menu
 from movement import movement
 from selection import selection_and_commits
@@ -208,7 +208,7 @@ while not game.is_game_over() : # Keeps playing until the game is over
                 Door.door_menu(player, doors)
 
             elif choice == "4" :
-                display_equipment_and_inventory(player.inventory, player.equipment)
+                inventory_menu(player)
 
             elif choice == "5" :
                 player.display_stats()
