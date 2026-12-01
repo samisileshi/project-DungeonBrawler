@@ -80,7 +80,7 @@ Samuel S - Look at combat.py for the combat function. And main.py at main() for 
 
 | Student | Data structure | Algorithm strategy | Sockets | Concurrency |
 |---------|:--------------:|:------------------:|:-------:|:-----------:|
-| Wilson H|       #18      |         #19        |   N/A   |     N/A     |
+| Wilson H|       #18      |         #19        |ba656a0  |     ba656a0 |
 | Samuel S|   cccf611      |      cccf611       |cccf611  |    cccf611  |
 | <Youssouf>|                |                    |         |             |
 | <name>  |                |                    |         |             |
