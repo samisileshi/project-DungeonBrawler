@@ -60,8 +60,7 @@ class Door :
         
         return True 
 
-    # FIXME: add the decorator `@staticmethod` or `@classmethod` just above the function so that it doesn't belong to an instance
-    #   -Ibrahim
+    @staticmethod
     def count_comp_doors (doors : list["Door"]) :
         # base case is when the list is empty
         if not doors :
@@ -77,25 +76,14 @@ class Door :
 
     # FIXME: add the decorator `@staticmethod` or `@classmethod` just above the function so that it doesn't belong to an instance
     #   -Ibrahim
-    def door_menu (player, doors : list[Door]) :
+    def door_menu (self, player, doors : list[Door]) :
         # shows the menu until the player exits.
         while True :
-            print("----Door Menu----")
-
-<<<<<<< HEAD
-    def door_menu(player, doors:list[Door]):
-        
-        #shows the menu until the player exits.
-        while True:
             print("\nDoor Menu----")
-            #displays all doors.
-            for i, door in enumerate(doors):
-                if door.completed:
-=======
+
             # displays all doors.
             for i, door in enumerate(doors) :
                 if door.completed :
->>>>>>> fc071eb7675b4439e4f131db291500fe72386c8b
                     status = "Completed"
                 else:
                     status = "Available"
@@ -118,7 +106,7 @@ class Door :
 
                 # FIXME: door_index should be less than len(doors), not less than or equal to
                 #   -Ibrahim
-                if 0 <= door_index and door_index <= len(doors) :
+                if 0 <= door_index < len(doors) :
                     selected_door = doors[door_index]
 
                     # Check whether the door can be attempted.

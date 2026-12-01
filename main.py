@@ -231,17 +231,10 @@ def run_surprise (player : Player, pick : str) -> None :
     player.hp = max(0, min(player.maxhp, stats["hp"]))
     check_knocked_out(player)
 
-chest_buffs : dict = {"+10 damage buff" : "attack", "+10 health buff" : "maxhp", "+10 shield buff" : "defense"}
-chest_loot_names : dict = {"Health Potion" : "Healing Potion"} # chests.py and items.json name the potion differently
-
 # Open a contested chest with Youssouf's Chest class, then turn its loot / buff into real items and stats.
-def open_chest (player : Player, chest : Chest) -> None :
+def open_chest (player : Player, chest : Chest, pos : list[int]) -> None :
     if chest.opened:
         print(chest.access_chest(player))
-        return
-
-    if len(player.inventory) >= INVENTORY_CAPACITY:
-        print("inventory is full.")
         return
 
     # Show the available rewards.
@@ -251,6 +244,10 @@ def open_chest (player : Player, chest : Chest) -> None :
         choice = int(input("Choose a reward (1-3): "))
     except ValueError:
         print("Invalid choice.")
+        return
+
+    if choice not in range(1, len(chest.chest_loot) + 1):
+        print(f"Invalid choice. Choose a reward from 1 to {len(chest.chest_loot)}.")
         return
 
     #ask the server whether this chest is available.
@@ -318,7 +315,7 @@ while not game.is_game_over() : # Keeps playing until the game is over
 
         if dungeon_timer.is_finished() : # Ibrahim's dungeon timer: nobody escaped in time
             print("\nThe dungeon timer has run out!")
-            game.game_over = True
+            game.end_game()
             break
 
         print("\n==== Round", game.round, "-", player.username + "'s Turn ====")
@@ -398,7 +395,7 @@ while not game.is_game_over() : # Keeps playing until the game is over
                 turn_over = True
 
             elif choice == "9" :
-                game.game_over = True
+                game.end_game()
                 turn_over = True
 
             elif choice == "10" :
@@ -418,10 +415,11 @@ while not game.is_game_over() : # Keeps playing until the game is over
         if escape_system.roll_escape_door(player) == "Escape door found!" :
             print("\n" + player.username, "found the escape door and wins!")
             winner = player
-            game.game_over = True
+            game.end_game()
             break
 
-    game.next_round()
+    if not game.is_game_over():
+        game.next_round()
 
 print("\nGame over.")
 
