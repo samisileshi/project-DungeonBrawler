@@ -81,7 +81,12 @@ Samuel S - Look at combat.py for the combat function. And main.py at main() for 
 | Student | Data structure | Algorithm strategy | Sockets | Concurrency |
 |---------|:--------------:|:------------------:|:-------:|:-----------:|
 | Wilson H|       #18      |         #19        |   N/A   |     N/A     |
+| Samuel S|      |          ||  |
 | <name>  |                |                    |         |             |
 | <name>  |                |                    |         |             |
 | <name>  |                |                    |         |             |
-| <name>  |                |                    |         |             |
+
+Samuel S - Data structure: turn queue (`deque`) in `combat.py` `fight_door`. Algorithm: greedy
+`greedy_action` + greedy enemy targeting in `combat.py` (Big-O note in README). Sockets:
+`combat_report` / `combat_status` handlers in `combat_net.py`, shared `server.py` / `client.py`.
+Concurrency: one thread per client in `server.py`, world boss guarded by a lock in `combat_net.py`.

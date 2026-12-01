@@ -1,14 +1,27 @@
-# Entry point for the group project.
+# Entry point for the group project: `python main.py` starts a 2-player game in the terminal.
+#
+# WHAT THIS FILE DOES
+#   Builds the dungeon (Ibrahim's dungeon_map), places items and rooms, then runs the turn loop.
+#   Each turn a player can move (Wilson), open doors and pick up items (Wilson), which starts a
+#   fight behind the door (Sami), use the inventory / shop / stats / inspect menus (Wilson),
+#   see the Door Menu (Youssouf), pause (Ibrahim) or check the online world boss (Sami).
+#   Walking into a room can set off a trap / mystery / shrine (Obaidullah) or a contested chest (Youssouf).
+#   The game ends when someone finds the escape door (Youssouf), the dungeon timer runs out
+#   (Ibrahim) or a player quits; then the final results are shown.
+#
+# RUN IT
+#   python main.py [-d rookie|adventurer|"dungeon master"] [-e ESCAPE_CHANCE] [-t MINUTES]
+#                  [--p1 NAME] [--p2 NAME] [--server HOST:PORT]
 
-#   `python main.py` must run your project at every milestone, so keep this file working
-#   from Milestone 1 onward. Replace the placeholder below with your own core loop.
+# python server.py --port 5050
+# python main.py --server localhost:5050 --p1 player1 --p2 player2
 
 # By Youssouf: Command line argument to set the difficulty by setting the chance to find an escape door at the start of the game
 import argparse
 import json
 import os
 
-from combat_launcher import *
+from combat import fight_door, random_door_type # Sami: door combat (see combat.py header for what else you can call)
 from door import *
 from escape_sys import *
 from game_state import *
@@ -19,43 +32,52 @@ from playerstats import Player
 from inventory import INVENTORY_CAPACITY, load_items, display_equipment_and_inventory, inventory_menu
 from economy import shop_menu
 from movement import movement
-from selection import selection_and_commits
+from selection import selection_and_commits, OPPOSITE
 import random
-import dungeonMap
-from inspection import inspect_tile 
+import dungeon_map as dungeonMap # The file was renamed to dungeon_map.py
+from inspection import inspect_tile
+from chests import Chest                 # Youssouf: contested chests (F16)
+from surprises import SurpriseDeck       # Obaidullah: special dungeon events (F15)
+from timers import Timer                 # Ibrahim: dungeon timer (F7)
+import pause_logic                       # Ibrahim: Tkinter pause menu (F7)
+import combat_net                        # Sami: online world boss (Milestone 3 sockets)
 
 clear_terminal : function = lambda : os.system("cls" if os.name == "nt" else "clear")
 
 parser : ArgumentParser = argparse.ArgumentParser()
 parser.add_argument("-e", "--escape-chance", type = int, default = 10, help = "Set the escape door chance.")
+parser.add_argument("-d", "--difficulty", choices = ["rookie", "adventurer", "dungeon master"], default = "adventurer", help = "Map generation and combat difficulty.")
+parser.add_argument("-t", "--time-limit", type = float, default = 30, help = "Dungeon time limit in minutes.")
+parser.add_argument("--p1", default = "Player 1", help = "Name of player 1.")
+parser.add_argument("--p2", default = "Player 2", help = "Name of player 2.")
+parser.add_argument("--server", help = "HOST:PORT of server.py to join the online world boss (optional).")
 args : Namespace = parser.parse_args()
-
-# FIXME: `main.py` isn't for demos, this is supposed to be the final product!
-#   -Ibrahim
-def run_sami_combat (argv = None, **kwargs) :
-    # The team can call this when combat is enabled; returns the battle result.
-    if not ENABLE_COMBAT_DEMO :
-        return None
-
-    try :
-        return run_combat(argv, **kwargs)
-    finally :
-        # Reset the opt-in switch after combat, even when something fails.
-        disable_combat_demo()
 
 clear_terminal()
 
-p1 : Player = Player("Player 1") # Creates player 1 
-p2 : Player = Player("Player 2") # Creates player 2
+if args.server : # Online play is optional; if the server cannot be reached the game stays offline
+    combat_net.connect(args.server)
+
+p1 : Player = Player(args.p1) # Creates player 1
+p2 : Player = Player(args.p2) # Creates player 2
 game : GameState = GameState(p1,p2) # Creates the game with player 1 and 2
 p1.coins = p2.coins = 100 # Can change the starting value to whatever this is just temp
 
-doors : list[Door] = [Door("Fire Door", "Combat", 200), Door("Ice Door", "Combat", 200), Door("Boss Door", "Combat", 200)] 
+for each_player in (p1, p2) :
+    each_player.name = each_player.username # Chest code (chests.py) reads player.name
+
+doors : list[Door] = [] # Every door a player opens on the map is added here, so the Door Menu shows its status
+
+dungeon_timer : Timer = Timer(args.time_limit) # When this runs out the game ends and the highest renown wins
+surprise_deck : SurpriseDeck = SurpriseDeck()
+
+try : # Keep the history of surprises between games (Obaidullah's save file)
+    surprise_deck.load("surprises_save.json")
+except (OSError, ValueError, KeyError) :
+    pass
 
 
-escape_system : EscapeSystem = EscapeSystem(escape_chance = args.escape_chance) # Create the escape system and set the chance to escape 
-
-ENABLE_COMBAT_DEMO : bool = True
+escape_system : EscapeSystem = EscapeSystem(escape_chance = args.escape_chance) # Create the escape system and set the chance to escape
 
 items : list[dict] = load_items("items.json") # Generates the shop 
 
@@ -95,7 +117,7 @@ def all_rooms_reachable (): # Makes sure that no rooms are unreachable
 
     return len(seen) == len(board) # True only if all the rooms are accounted for
 
-dungeonMap.diff = "adventurer" # Sets the difficulty 
+dungeonMap.diff = args.difficulty # Sets the difficulty (-d on the command line, "adventurer" by default)
 dungeonMap.generate_map() # Generates the map
 build_exits() 
 
@@ -132,8 +154,13 @@ for (x, y), tile in board.items() : # Goes through the entire map
     if symbol == "!" :
         tile["trap"] = "Hidden Trap"
 
+    tile["symbol"] = symbol # Remembered so entering the room can trigger its event
+
+    if symbol == "V" :
+        tile["chest"] = Chest() # One contested chest per PVP chest room
+
 def show_map (positions : list[list[int]]):
-    rows : list[str] = list(dungeonMap.dungeon_map) # Creates a copy of the map
+    rows : list[str] = list(dungeonMap.map) # Creates a copy of the map
 
     for (x, y), tile in board.items() : # Goes through the entire map
         for key in door_offsets : # Check each direction
@@ -154,8 +181,104 @@ def show_map (positions : list[list[int]]):
 
     print("\n".join(rows))
 
-positions : list[list[int]] = [[1, 1], [2, 1]] # Set the starting positions 
+combat_doors : dict = {} # Sami: one Door object per map doorway, so it remembers who cleared / failed it
+
+# Sami (F9-F12): fight whatever is behind a door the player just opened.
+#   Winning keeps the door open and counts towards the escape door; losing shuts it again.
+def door_fight (player_index : int, pos : list[int], key : str) -> bool :
+    neighbour : tuple[int, int] = (pos[0] + room_steps[key][0], pos[1] + room_steps[key][1])
+    edge : frozenset = frozenset({tuple(pos), neighbour}) # Same doorway from either side
+
+    if edge not in combat_doors :
+        side : str = {"w" : "North", "a" : "West", "s" : "South", "d" : "East"}[key]
+        combat_doors[edge] = Door(f"{side} door of room {tuple(pos)}", random_door_type(game.round))
+        doors.append(combat_doors[edge]) # Also listed in the Door Menu
+
+    won : bool = fight_door(game.players[player_index], combat_doors[edge], partner = game.players[1 - player_index],
+                            round_number = game.round, difficulty = args.difficulty)
+
+    if not won :
+        board[tuple(pos)]["exits"][key] = "door"
+        board[neighbour]["exits"][OPPOSITE[key]] = "door"
+
+    return won
+
+# A player at 0 HP uses a revival if they have one (playerstats.check_revival), otherwise hangs on at 1 HP.
+def check_knocked_out (player : Player) -> None :
+    if player.hp > 0 :
+        return
+
+    if player.check_revival() :
+        print(player.username, "uses a revival and is back at full HP!")
+    else :
+        player.hp = 1
+        print(player.username, "collapses but crawls on with 1 HP.")
+
+# Run one of Obaidullah's surprises ("mine", "medkit", "fog", "chain mine") on a player.
+def run_surprise (player : Player, pick : str) -> None :
+    stats : dict = {"hp" : player.hp, "max_hp" : player.maxhp} # surprises.py works on a dictionary
+    surprise_deck.apply_surprises(stats, pick)
+    player.hp = max(0, min(player.maxhp, stats["hp"]))
+    check_knocked_out(player)
+
+chest_buffs : dict = {"+10 damage buff" : "attack", "+10 health buff" : "maxhp", "+10 shield buff" : "defense"}
+chest_loot_names : dict = {"Health Potion" : "Healing Potion"} # chests.py and items.json name the potion differently
+
+# Open a contested chest with Youssouf's Chest class, then turn its loot / buff into real items and stats.
+def open_chest (player : Player, chest : Chest) -> None :
+    if not chest.opened and len(player.inventory) >= INVENTORY_CAPACITY :
+        print("A chest sits here, but your inventory is full.")
+        return
+
+    already_opened : bool = chest.opened
+    print(chest.access_chest(player))
+
+    if already_opened :
+        return
+
+    loot_name : str = chest_loot_names.get(chest.loot, chest.loot)
+    player.inventory[-1] = next(item for item in items if item["name"] == loot_name) # access_chest added a plain name
+    stat : str = chest_buffs[chest.buff]
+    setattr(player, stat, getattr(player, stat) + 10)
+
+    if stat == "maxhp" :
+        player.hp += 10
+
+    print("You got", loot_name, "and a", chest.buff + "!")
+
+# Called when a player walks into a room: traps, mystery rooms, shrines and chests do something.
+def enter_room (player : Player, pos : list[int]) -> None :
+    tile : dict = board[tuple(pos)]
+    symbol : str = tile["symbol"]
+
+    if tile.get("trap") : # Traps go off once, then they are disarmed
+        print("\nA hidden trap goes off!")
+        run_surprise(player, "mine")
+        del tile["trap"]
+    elif symbol == "?" :
+        print("\nSomething stirs in the mystery room...")
+        run_surprise(player, surprise_deck.pick())
+    elif symbol == "*" and not tile.get("shrine_used") :
+        print("\nThe shrine's glow washes over you.")
+        run_surprise(player, "medkit")
+        tile["shrine_used"] = True
+    elif symbol == "V" :
+        print()
+        open_chest(player, tile["chest"])
+
+# Pause with Ibrahim's Tkinter pause menu. Its Inventory button reads these two module variables.
+def pause_game (player : Player, other : Player) -> None :
+    pause_logic.inventory = player.inventory
+    pause_logic.equipment = player.equipment
+
+    try :
+        pause_logic.pause(player, other)
+    except Exception as error : # e.g. no display available for Tkinter
+        print("\nThe pause window could not open:", error)
+
+positions : list[list[int]] = [[1, 1], [2, 1]] # Set the starting positions
 move_logs : list[deque] = [deque(), deque()] # Store the recent moves of the player
+winner : Player | None = None # Set when someone finds the escape door
 
 while not game.is_game_over() : # Keeps playing until the game is over
     for i in range(len(game.players)) : # Goes through each player so its turn based
@@ -164,6 +287,11 @@ while not game.is_game_over() : # Keeps playing until the game is over
         move_log : deque = move_logs[i]
         turn_over : bool = False
         has_moved : bool = False
+
+        if dungeon_timer.is_finished() : # Ibrahim's dungeon timer: nobody escaped in time
+            print("\nThe dungeon timer has run out!")
+            game.game_over = True
+            break
 
         print("\n==== Round", game.round, "-", player.username + "'s Turn ====")
 
@@ -179,6 +307,8 @@ while not game.is_game_over() : # Keeps playing until the game is over
             print("[7] Inspect")
             print("[8] End Turn")
             print("[9] Quit Game")
+            print("[10] Pause")
+            print("[11] Online Board")
             choice : str = input("> ").strip()
 
             if choice == "1" :
@@ -189,11 +319,15 @@ while not game.is_game_over() : # Keeps playing until the game is over
                     movement(player.username, pos, board, move_log)
                     has_moved = (pos != start_pos)
                     print()
+
+                    if has_moved :
+                        enter_room(player, pos) # Trap / mystery / shrine / chest events
                 print()
 
             elif choice == "2" :
                 tile : dict = board[tuple(pos)]
                 item_before = tile["item"]
+                exits_before : dict = dict(tile["exits"]) # Sami: remember which doors were still closed
 
                 if item_before is not None and len(player.inventory) >= INVENTORY_CAPACITY :
                     print("\nYour inventory is full.")
@@ -204,8 +338,16 @@ while not game.is_game_over() : # Keeps playing until the game is over
                     if item_before is not None and tile["item"] is None :
                         player.inventory.append(next(it for it in items if it["name"] == item_before))
 
+                    # Sami: a door that just went from closed to open starts a fight; losing ends the turn
+                    for key in room_steps :
+                        if exits_before[key] == "door" and tile["exits"][key] == "open" and not door_fight(i, pos, key) :
+                            turn_over = True
+
             elif choice == "3" :
-                Door.door_menu(player, doors)
+                try :
+                    Door.door_menu(player, doors)
+                except IndexError : # door.py accepts one number past the last door
+                    print("\nInvalid door number.")
 
             elif choice == "4" :
                 inventory_menu(player)
@@ -231,14 +373,23 @@ while not game.is_game_over() : # Keeps playing until the game is over
                 game.game_over = True
                 turn_over = True
 
+            elif choice == "10" :
+                pause_game(player, game.players[1 - i])
+
+            elif choice == "11" :
+                combat_net.show_board()
+
             else :
                 print("\nInvalid choice.")
+
+        player.escape_sigils = player.renown // 200 # Youssouf's rule: one escape sigil for every 200 renown
 
         if game.is_game_over() :
             break
 
         if escape_system.roll_escape_door(player) == "Escape door found!" :
             print("\n" + player.username, "found the escape door and wins!")
+            winner = player
             game.game_over = True
             break
 
@@ -246,7 +397,17 @@ while not game.is_game_over() : # Keeps playing until the game is over
 
 print("\nGame over.")
 
+# Final results: whoever escaped wins; otherwise the player with the most renown wins.
+print("\n==== Final Results ====")
+
+for each_player in game.players :
+    print(f"{each_player.username}: {each_player.renown} renown, {each_player.escape_sigils} escape sigils, "
+          f"{each_player.doors_completed} doors, {each_player.enemies_defeated} enemies, {each_player.bosses_defeated} bosses")
+
+if winner is None and p1.renown != p2.renown :
+    winner = max(game.players, key = lambda each_player : each_player.renown)
+
+print("Winner:", winner.username if winner else "Nobody - it's a tie!")
 print(f"\nEscape chance: {args.escape_chance}%")
 
-# return run_sami_combat() or
-result = run_sami_combat()
+surprise_deck.save("surprises_save.json") # Obaidullah: remember this game's surprises

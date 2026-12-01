@@ -31,18 +31,18 @@
   "elite": [
     {
       "name": "Elite Knight",
-      "health": 85,
-      "attack": 16,
-      "defense": 6,
+      "health": 75,
+      "attack": 14,
+      "defense": 5,
       "parry_chance": 30,
       "special_chance": 20,
       "reward": 60
     },
     {
       "name": "Elite Orc",
-      "health": 95,
-      "attack": 18,
-      "defense": 4,
+      "health": 80,
+      "attack": 15,
+      "defense": 3,
       "parry_chance": 20,
       "special_chance": 25,
       "reward": 60
@@ -51,18 +51,18 @@
   "boss": [
     {
       "name": "Dungeon Warden",
-      "health": 160,
-      "attack": 23,
-      "defense": 7,
+      "health": 130,
+      "attack": 18,
+      "defense": 6,
       "parry_chance": 25,
       "special_chance": 35,
       "reward": 100
     },
     {
       "name": "Ash Dragon",
-      "health": 190,
-      "attack": 26,
-      "defense": 6,
+      "health": 150,
+      "attack": 20,
+      "defense": 5,
       "parry_chance": 18,
       "special_chance": 40,
       "reward": 100
