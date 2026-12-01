@@ -262,7 +262,7 @@ def open_chest (player : Player, chest : Chest, pos : list[int]) -> None :
     # Show the available rewards
     print("Available rewards:")
     for reward_number, reward in enumerate(chest.chest_loot, start=1):
-        print(f"{reward_number}. {reward}")
+            print(f"{reward_number}. {reward['name']}")
 
     try:
         choice = int(input("Choose a reward (1-3): "))
