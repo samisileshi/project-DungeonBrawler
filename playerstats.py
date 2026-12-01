@@ -53,7 +53,7 @@ class Player :
         print("Equipment:")
         for slot, item in self.equipment.items() :
             if item :
-                print("\t" + slot + ": " + str(item))
+                print("\t" + slot + ": " + item["name"])
             else :
                 print("\t" + slot + ": Empty")
 
