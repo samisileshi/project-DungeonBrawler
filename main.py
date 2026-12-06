@@ -402,7 +402,7 @@ while not game.is_game_over() : # Keeps playing until the game is over
             elif choice == "3" :
                 if doors :
                     try :
-                        doors[0].door_menu(player, doors)
+                        doors[0].door_menu(doors)
                     except IndexError : # door.py accepts one number past the last door
                         print("\nInvalid door number.")
                 else :
