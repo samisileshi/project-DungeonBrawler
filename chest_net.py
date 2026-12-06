@@ -5,7 +5,7 @@ import threading
 #stores which players have claimed each chest
 chest_claims = {}
 
-#prevents claiming the same chest at once
+#prevents claiming the same chest at once a
 chest_lock = threading.Lock()
 
 def handle_chest_choice(message):

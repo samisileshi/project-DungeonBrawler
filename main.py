@@ -37,6 +37,7 @@ from collections import deque
 from playerstats import Player
 from inventory import INVENTORY_CAPACITY, load_items, display_equipment_and_inventory, inventory_menu
 from economy import shop_menu
+import economy
 from movement import movement
 from selection import selection_and_commits, OPPOSITE
 import random
@@ -72,6 +73,8 @@ game_client = None
 if args.server:
     game_client = client.connect(args.server)
     combat_net.connect(args.server)
+    
+economy.game_client = game_client 
 
 p1 : Player = Player(args.p1) # Creates player 1
 p2 : Player = Player(args.p2) # Creates player 2
@@ -259,7 +262,7 @@ def open_chest (player : Player, chest : Chest, pos : list[int]) -> None :
     # Show the available rewards
     print("Available rewards:")
     for reward_number, reward in enumerate(chest.chest_loot, start=1):
-        print(f"{reward_number}. {reward}")
+            print(f"{reward_number}. {reward['name']}")
 
     try:
         choice = int(input("Choose a reward (1-3): "))

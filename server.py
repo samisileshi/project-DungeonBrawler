@@ -24,7 +24,7 @@ import json
 import socket
 import threading
 
-FEATURE_MODULES = ["combat_net", "chest_net"]  # Sami: combat world boss  Youssouf: chests
+FEATURE_MODULES = ["combat_net", "chest_net", "economy_net"]  # Sami: combat world boss  Youssouf: chests
 
 HANDLERS = {"ping" : lambda message : {"ok" : True, "reply" : "pong"}}
 
