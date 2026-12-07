@@ -101,6 +101,19 @@ doors needed for the escape door.
   - Building the leaderboard sorts *p* players: **O(p log p)**.
 - Practice fight without the full game: `python combat.py --enemy boss --round 3 --coop`
 
+### Youssouf's Features (Doors, Chests, Event Log)
+
+The door and chest features are called from the main game loop in `main.py`. When a player enters a chest room, `open_chest()` displays the available rewards and lets the player choose one. The reward is applied to the player's actual `playerstats.Player` , so changes to HP, attack, or defense are applied to the rest of the game.
+
+- **Event log (`event_log.py`):** `main.py` creates an `EventLog` when the game starts and runs `process_events()` in a backgroung thread. Door attempts, opened chests, and new rounds are added to the event log as they happen and  then the events are displayed while the game is running, and the complete history is displayed at the end.
+- **Data structure (queue):** The event logs use `queue.Queue()` to hold pending events. I chose to use a queue because it is FIFO, meaning the oldest event is processed first. This keeps the event history in the order that things happened during the game. The processed events are also stored in a history list.
+- **Concurrency (`event_log.py`):** the background thread processes events while the main game continues running. This means that the game isn't stopped when an event is added. The queue also safely handles events being added while the background thread processes them.
+- **Sockets and concurrency (`chest_net.py`):** when the game is started with `--server`, `main.py` sends a `chest_choice` request to the server through `client.py`. The request is sent to `chest_net.py` and checks if the chest was already been claimed. A shared dictionary stores chest claims, and a `threading.Lock` protects the checking and claiming operations. If two claims happen at the same time for a chest, only the first request to get the lock can claim it. After the claim, `main.py` applies the selected reward to the player's stats and adds event to the event log.
+- **Algorithm (greedy):** `recommend_reward()` in `chests.py` checks the available rewards and evaluates them based on the player's current stats. It looks at the missing HP for the Health Potion to make sure theres no overhealing, and the player's attack and defense when evaluating the Sword and Shield. It recommends the reward with the highest immediate value based. In the game loop this method is called when a player opens a chest and it displays the recommendation before the player chooses.
+- **Big-O:** if there are *n* available rewards, the greedy algorithm checks each reward once and keeps track of the highest-valued one. This makes the greedy algorithm **O(n)**. There currently are three rewards, it only checks three options, so it's very quick. The algorithm is greedy because it makes the best immediate choice based on the player's current stats, without thinking of what might be useful for the next door fight.
+
+
+
 ## Required Files
 
 | File | What it is |
