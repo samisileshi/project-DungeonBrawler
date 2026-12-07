@@ -93,6 +93,6 @@ changed and how you tested it.
 |---------|-----------------|-------------|-----------------------------------------------|
 | Samuel S | Claude         |  Simplified my combat slice (9 files to 3) --verified with tests and 				proofreading |
 | Youssouf  |  Copilot        |Fix some errors main and make skeleton for readme| main.py fixed naming bugs verified by proofreading, backtraicking and testing                                         |
-| <name>  |                 |             |                                               |
+| Wilson  |      Claude     |     Made Skeleton for readme        |                                               |
 | <name>  |                 |             |                                               |
 | <name>  |                 |             |                                               |
