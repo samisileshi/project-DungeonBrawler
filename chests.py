@@ -28,7 +28,7 @@ class Chest:
         self.opened_by = None
         self.restrict = threading.Lock()
 
-
+    #Greedy algorithm to recommend the best choice to the player, is o(n) because it depends on the n rewards in the chest 
     def recommend_reward(self, player):
         best_reward = None
         highest_value = -1

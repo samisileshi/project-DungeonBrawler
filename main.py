@@ -263,6 +263,12 @@ def open_chest (player : Player, chest : Chest, pos : list[int]) -> None :
     print("Available rewards:")
     for reward_number, reward in enumerate(chest.chest_loot, start=1):
             print(f"{reward_number}. {reward['name']}")
+    
+    #greedy algorithm from chests.py
+    best = chest.recommend_reward(player)
+
+    if best:
+        print(f"Recommended: {best['name']}")
 
     try:
         choice = int(input("Choose a reward (1-3): "))
