@@ -14,10 +14,10 @@ it" is not an answer your lab instructor will accept.
 
 ### The policy changes at the midterm
 
-| When | Project work | What you may use AI for |
-|------|--------------|-------------------------|
-| Weeks 1-8 | Milestones 0, 1 and 2 | **Explanation only** |
-| Weeks 9-12 | Milestone 3 | **AI-assisted coding allowed** |
+| When        | Project work          | What you may use AI for        |
+|-------------|-----------------------|--------------------------------|
+| Weeks 1-8   | Milestones 0, 1 and 2 | **Explanation only**           |
+| Weeks 9-12  | Milestone 3           | **AI-assisted coding allowed** |
 
 Use a **free** model. This mirrors the practice labs, which switch at the same point.
 
@@ -69,30 +69,30 @@ changed and how you tested it.
 
 ### Milestone 1 - Core Prototype (explanation only)
 
-| Student | AI tool(s) used | Used it for |
-|---------|-----------------|-------------|
-| Obaidullah Ahmad  |  Gemni               | explaining what to do    in various steps         |
-| <name>  |                 |             |
-| <name>  |                 |             |
-| <name>  |                 |             |
-| <name>  |                 |             |
+| Student            | AI tool(s) used  | Used it for                                        |
+|--------------------|------------------|----------------------------------------------------|
+| Obaidullah Ahmad   | Gemini           | explaining what to do    in various steps          |
+| <name>             |                  |                                                    |
+| <name>             |                  |                                                    |
+| <name>             |                  |                                                    |
+| <name>             |                  |                                                    |
 
 ### Milestone 2 - Practical Application (explanation only)
 
-| Student | AI tool(s) used | Used it for |
-|---------|-----------------|-------------|
-| Obaidullah Ahmad | Claude (Claude Code) | Step-by-step guidance for my F15 slice in surprises.py. It explained classes, json save/load, try/except, recursion, argparse and the menu loop. For several parts it gave me the exact lines, which I typed myself; it also checked my code for errors. |
-| <name>  |                 |             |
-| <name>  |                 |             |
-| <name>  |                 |             |
-| <name>  |                 |             |
+| Student           | AI tool(s) used       | Used it for                                                                                                                                                                                                                                              |
+|-------------------|-----------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Obaidullah Ahmad  | Claude (Claude Code)  | Step-by-step guidance for my F15 slice in surprises.py. It explained classes, json save/load, try/except, recursion, argparse and the menu loop. For several parts it gave me the exact lines, which I typed myself; it also checked my code for errors. |
+| <name>            |                       |                                                                                                                                                                                                                                                          |
+| <name>            |                       |                                                                                                                                                                                                                                                          |
+| <name>            |                       |                                                                                                                                                                                                                                                          |
+| <name>            |                       |                                                                                                                                                                                                                                                          |
 
 ### Milestone 3 - Final Product (AI-assisted coding allowed)
 
-| Student | AI tool(s) used | Used it for | Generated code? Where, and how you verified it |
-|---------|-----------------|-------------|-----------------------------------------------|
-| Samuel S | Claude         |  Simplified my combat slice (9 files to 3) --verified with tests and 				proofreading |
-| <name>  |                 |             |                                               |
-| <name>  |                 |             |                                               |
-| <name>  |                 |             |                                               |
-| <name>  |                 |             |                                               |
+| Student  | AI tool(s) used | Used it for                                                                      | Generated code? Where, and how you verified it |
+|----------|-----------------|----------------------------------------------------------------------------------|------------------------------------------------|
+| Samuel S | Claude          | Simplified my combat slice (9 files to 3) --verified with tests and proofreading |                                                |
+| <name>   |                 |                                                                                  |                                                |
+| <name>   |                 |                                                                                  |                                                |
+| <name>   |                 |                                                                                  |                                                |
+| <name>   |                 |                                                                                  |                                                |

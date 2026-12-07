@@ -47,7 +47,7 @@ If the server is not running, the game says so and plays offline.
 
 **How the pieces fit together**
 
-- **Engine (`main.py`)** builds the dungeon with `dungeon_map.py`, turns it into a `board`
+- **Engine (`main.py`)** builds the dungeon with `dungeon_gen.py`, turns it into a `board`
   (one dict per room: exits, item, shop, room type), and runs the hot-seat turn loop with
   `game_state.GameState`. Every feature module is called from that loop:
   - movement / selection / inspection / inventory / economy / playerstats (Wilson)

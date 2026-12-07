@@ -1,58 +1,59 @@
 # Written by Wilson Huang
-class Player :
-    def __init__ (self, username = "Player") :
-        self.username = username
-        self.hp = 100
-        self.maxhp = 100
-        self.attack = 15
-        self.defense = 5
-        self.focus = 50
-        self.coins = 0
-        self.renown = 0 
-        self.escape_sigils = 0
-        self.inventory = []
-        self.equipment = {"weapon" : None,
-                          "armor"  : None}
-        self.buffs = []
-        self.debuffs = []
-        self.doors_completed = 0
-        self.enemies_defeated = 0 
-        self.bosses_defeated = 0
-        self.minigames_won = 0
-        self.revivals = 1
+from typing import Any
 
-    def modify_hp (self, amount) :
+class Player :
+    def __init__ (self : Player, username : str = "Player") -> None :
+        self.username : str = username
+        self.hp : int = 100
+        self.maxhp : int = 100
+        self.attack : int = 15
+        self.defense : int = 5
+        self.focus : int = 50
+        self.coins : int = 0
+        self.renown : int = 0
+        self.escape_sigils : int = 0
+        self.inventory : list[dict[str, Any]] = []
+        self.equipment : dict[str, dict[str, Any]] = {"weapon" : None,
+                                                      "armor"  : None}
+        self.buffs : list[str] = []
+        self.debuffs : list[str] = []
+        self.doors_completed : int = 0
+        self.enemies_defeated : int = 0
+        self.bosses_defeated : int = 0
+        self.minigames_won : int = 0
+        self.revivals : int = 1
+
+    def modify_hp (self : Player, amount : int) -> None :
         self.hp = max(0, min(self.maxhp, self.hp + amount)) # Caps the hp at max_hp and prevents it from dropping below 0
             
-    def modify_focus (self, amount) :
+    def modify_focus (self : Player, amount : int) -> None :
         self.focus = max(0, self.focus + amount) # Update focus and prevent it from dropping below 0
 
-    def equip_item (self, slot, item) :
+    def equip_item (self : Player, slot : str, item : dict[str, Any]) -> None :
         if slot in self.equipment : # Only equip if the slot is open
             self.equipment[slot] = item
 
-    def check_revival(self) :
+    def check_revival(self : Player) -> bool :
         if self.hp == 0 and self.revivals > 0 : # Checks if the player has died and has a revival
             self.revivals -= 1 # Use one revival
             self.hp = self.maxhp # Restore hp
-
             return True
 
         return False
     
-    def complete_door (self) : 
+    def complete_door(self : Player) -> None :
         self.doors_completed += 1
 
-    def defeat_enemy (self) :
+    def defeat_enemy(self : Player) -> None :
         self.enemies_defeated += 1
 
-    def defeat_boss (self) :
+    def defeat_boss(self : Player) -> None :
         self.bosses_defeated += 1
 
-    def win_minigame (self) :
+    def win_minigame(self : Player) -> None :
         self.minigames_won += 1
 
-    def display_stats(self) :
+    def display_stats(self : Player) -> None :
         print("==== " + self.username + "'s Stats ====")
         print("HP: " + str(self.hp) + "/" + str(self.maxhp))
         print("Attack: " + str(self.attack))
@@ -65,10 +66,7 @@ class Player :
 
         print("Equipment:")
         for slot, item in self.equipment.items() :
-            if item :
-                print("\t" + slot + ": " + item["name"])
-            else :
-                print("\t" + slot + ": Empty")
+            print("\t" + slot + ": " + item["name"] if item else "Empty")
 
         print("Buffs: " + str(self.buffs))
         print("Debuffs: " + str(self.debuffs))
@@ -77,4 +75,3 @@ class Player :
         print("Enemies Defeated: " + str(self.enemies_defeated))
         print("Minigames Won: " + str(self.minigames_won))
         print("Revivals: " + str(self.revivals), end = "", flush = True)
-        

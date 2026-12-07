@@ -9,11 +9,11 @@ the file you make your own.
 
 **The files you fill in and keep up to date:**
 
-| File | What it is | Updated |
-|------|------------|---------|
-| [`README.md`](README.md) | the way in - the application, the **team table** (full names and GitHub usernames), and the tech plan; then your project's own README | Milestone 0, then Milestone 1 on |
-| [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) | who owns which slice, and the commit that proves each member did each topic | every milestone |
-| [`AI-USAGE.md`](AI-USAGE.md) | the AI policy, and your team's disclosure of what AI you used | every milestone |
+| File                                   | What it is                                                                                                                            | Updated                          |
+|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|----------------------------------|
+| [`README.md`](README.md)               | the way in - the application, the **team table** (full names and GitHub usernames), and the tech plan; then your project's own README | Milestone 0, then Milestone 1 on |
+| [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md) | who owns which slice, and the commit that proves each member did each topic                                                           | every milestone                  |
+| [`AI-USAGE.md`](AI-USAGE.md)           | the AI policy, and your team's disclosure of what AI you used                                                                         | every milestone                  |
 
 ---
 
@@ -381,21 +381,21 @@ not carry a member who did not contribute, and one quiet slice does not sink the
 
 How the project is intended to touch the whole course:
 
-| Unit | Topic | Where it appears | Milestone |
-|------|-------|------------------|-----------|
-| 01 | Problem-solving, decomposition | Milestone 0 write-up + per-slice specs | 0, 1 |
-| 02 | Variables, types, conditionals, loops | Core game/app loop | 1 |
-| 02 | Strings, lists, dictionaries | Game/app state | 1 |
-| 02 | Functions | Everywhere | 1 |
-| 03 | OOP | Classes for entities/players/board | 2 |
-| 03 | File I/O | Save/load, high scores, config | 2 |
-| 03 | Recursion | AI search, board fill, tree walk | 2 |
-| 03 | Command-line arguments | Launch/config options | 2 |
-| 03 | TUI / GUI | The client interface | 2 |
-| 04 | Data structures (stack/queue/BST) | Turns, history, leaderboard | 3 |
-| 04 | Algorithm strategies + Big-O | AI / pathfinding / scoring + README design note | 3 |
-| 05 | Sockets | Client-server messages | 3 |
-| 05 | Async / threads / processes | Concurrent server for many users | 3 |
+| Unit | Topic                                 | Where it appears                                | Milestone |
+|------|---------------------------------------|-------------------------------------------------|-----------|
+| 01   | Problem-solving, decomposition        | Milestone 0 write-up + per-slice specs          | 0, 1      |
+| 02   | Variables, types, conditionals, loops | Core game/app loop                              | 1         |
+| 02   | Strings, lists, dictionaries          | Game/app state                                  | 1         |
+| 02   | Functions                             | Everywhere                                      | 1         |
+| 03   | OOP                                   | Classes for entities/players/board              | 2         |
+| 03   | File I/O                              | Save/load, high scores, config                  | 2         |
+| 03   | Recursion                             | AI search, board fill, tree walk                | 2         |
+| 03   | Command-line arguments                | Launch/config options                           | 2         |
+| 03   | TUI / GUI                             | The client interface                            | 2         |
+| 04   | Data structures (stack/queue/BST)     | Turns, history, leaderboard                     | 3         |
+| 04   | Algorithm strategies + Big-O          | AI / pathfinding / scoring + README design note | 3         |
+| 05   | Sockets                               | Client-server messages                          | 3         |
+| 05   | Async / threads / processes           | Concurrent server for many users                | 3         |
 
 ---
 

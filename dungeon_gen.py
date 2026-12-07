@@ -2,40 +2,41 @@
 # Mon, Sep 28, 2026
 # 1.0
 
-import argparse
-import os
-import random
+from random import random, choice
+from argparse import ArgumentParser, Namespace
+from os import system, name
 
-clear_terminal : function = lambda : os.system("cls" if os.name == "nt" else "clear")
+clear_terminal : function = lambda : system("clear" if name != "nt" else "cls")
 
-legend : dict[str, char] = {"door"            : "D",
-                            "maybe door"      : "~",
-                            "horizontal wall" : "-",
-                            "vertical wall"   : "|",
-                            "wall junction"   : "+",
-                            "empty"           : " ",
-                            "maybe entity"    : "#",
-                            "null cell"       : "0",
+legend : dict[str, str] = {"door"            : "D",
+                           "open door"       : "d",
+                           "maybe door"      : "~",
+                           "horizontal wall" : "-",
+                           "vertical wall"   : "|",
+                           "wall junction"   : "+",
+                           "empty"           : " ",
+                           "maybe entity"    : "#",
+                           "null cell"       : "0",
 
-                            "basic enemy"     : "e",
-                            "elite enemy"     : "E",
-                            "boss"            : "B",
+                           "basic enemy"     : "e",
+                           "elite enemy"     : "E",
+                           "boss"            : "B",
 
-                            "player 1"        : "1",
-                            "player 2"        : "2",
+                           "player 1"        : "1",
+                           "player 2"        : "2",
 
-                            "chest"           : "C",
-                            "looted chest"    : "c",
-                            "pvp chest"       : "V",
+                           "chest"           : "C",
+                           "looted chest"    : "c",
+                           "pvp chest"       : "V",
 
-                            "safe zone"       : "S",
-                            "shop"            : "$",
-                            "shrine"          : "*",
+                           "safe zone"       : "S",
+                           "shop"            : "$",
+                           "shrine"          : "*",
 
-                            "arena"           : "A",
-                            "trap"            : "!",
+                           "arena"           : "A",
+                           "trap"            : "!",
 
-                            "mystery"         : "?",}
+                           "mystery"         : "?",}
 
 diff_mods : dict[str, dict[str, float]] = {"rookie"         : {"min doors"       : 4,
                                                                "extra door roll" : 0.75,
@@ -70,19 +71,19 @@ diff_mods : dict[str, dict[str, float]] = {"rookie"         : {"min doors"      
                                                                "safe roll"       : 0.93,
                                                                "pvp roll"        : 0.935}}
 
-map : list[str] = ["+-------------------------------+",
-                   "|       |       |       |       |",
-                   "|   #   ~   #   ~   #   ~   #   |",
-                   "|       |       |       |       |",
-                   "|---~---+---~---+---~---+---~---|",
-                   "|       |       |       |       |",
-                   "|   #   ~   1   ~   2   ~   #   |",
-                   "|       |       |       |       |",
-                   "|---~---+---~---+---~---+---~---|",
-                   "|       |       |       |       |",
-                   "|   #   ~   #   ~   #   ~   #   |",
-                   "|       |       |       |       |",
-                   "+-------------------------------+"]
+dungeon_map : list[str] = ["+-------------------------------+",
+                           "|       |       |       |       |",
+                           "|   #   ~   #   ~   #   ~   #   |",
+                           "|       |       |       |       |",
+                           "|---~---+---~---+---~---+---~---|",
+                           "|       |       |       |       |",
+                           "|   #   ~   1   ~   2   ~   #   |",
+                           "|       |       |       |       |",
+                           "|---~---+---~---+---~---+---~---|",
+                           "|       |       |       |       |",
+                           "|   #   ~   #   ~   #   ~   #   |",
+                           "|       |       |       |       |",
+                           "+-------------------------------+"]
 
 maybe_doors : list[list[int]] = [          [ 2,  8],           [ 2, 16],           [ 2, 24],
                                  [ 4,  4],           [ 4, 12],           [ 4, 20],           [ 4, 28],
@@ -98,19 +99,19 @@ rooms : list[list[int]] = [[ 2,  4], [ 2, 12], [ 2, 20], [ 2, 28],
                            [ 6,  4], [ 6, 12], [ 6, 20], [ 6, 28],
                            [10,  4], [10, 12], [10, 20], [10, 28]]
 
-def get_cell(coords : list[int] = [0, 0]) -> char :
+def get_cell (coords : list[int] = [0, 0]) -> str :
     if len(coords) != 2 :
         coords = [0, 0]
 
-    return map[coords[0]][coords[1]]
+    return dungeon_map[coords[0]][coords[1]]
 
-def set_cell(coords : list[int] = [0, 0], new_cell : char = legend.get("null cell")) -> None :
+def set_cell (coords : list[int] = [0, 0], new_cell : str = legend.get("null cell")) -> None :
     if len(coords) != 2 :
         coords = [0, 0]
 
-    map[coords[0]] = map[coords[0]][:coords[1]] + new_cell + map[coords[0]][coords[1] + 1:]
+    dungeon_map[coords[0]] = dungeon_map[coords[0]][:coords[1]] + new_cell + dungeon_map[coords[0]][coords[1] + 1:]
 
-def generate_map() -> None :
+def generate_map (diff : str = "adventurer") -> None :
     all_rooms_connected : bool = False
     extra_door_roll : float = diff_mods.get(diff).get("extra door roll")
     shop_roll : float = diff_mods.get(diff).get("shop roll")
@@ -130,7 +131,7 @@ def generate_map() -> None :
 
         # generating the minimum number of doors
         while doors_left > 0 :
-            door : list[int] = random.choice(maybe_doors)
+            door : list[int] = choice(maybe_doors)
 
             if get_cell(door) is legend.get("maybe door") :
                 set_cell(door, legend.get("door"))
@@ -139,7 +140,7 @@ def generate_map() -> None :
         # rolling for extra doors
         for door in maybe_doors :
             if get_cell(door) is legend.get("maybe door") :
-                if (1.00 - random.random()) >= extra_door_roll :
+                if 1.00 - random() >= extra_door_roll :
                     set_cell(door, legend.get("door"))
                 elif door[0] % 4 == 0 :
                     set_cell(door, legend.get("horizontal wall"))
@@ -160,22 +161,27 @@ def generate_map() -> None :
             west_door : list[int] = [room[0], room[1] - 4]
             west_room : int = room_queue[0] - 1
 
-            if get_cell(north_door) is legend.get("door") and north_room not in already_visited and north_room not in room_queue :
+            if (get_cell(north_door) is legend.get("door") and north_room not in room_queue
+                and north_room not in already_visited) :
                 room_queue.append(north_room)
-            if get_cell(east_door) is legend.get("door") and east_room not in already_visited and east_room not in room_queue :
+            if (get_cell(east_door) is legend.get("door") and east_room not in room_queue
+                and east_room not in already_visited) :
                 room_queue.append(east_room)
-            if get_cell(south_door) is legend.get("door") and south_room not in already_visited and south_room not in room_queue :
+            if (get_cell(south_door) is legend.get("door") and south_room not in room_queue
+                and south_room not in already_visited) :
                 room_queue.append(south_room)
-            if get_cell(west_door) is legend.get("door") and west_room not in already_visited and west_room not in room_queue :
+            if (get_cell(west_door) is legend.get("door") and west_room not in room_queue
+                and west_room not in already_visited) :
                 room_queue.append(west_room)
 
             already_visited.append(room_queue.pop(0))
 
-        all_rooms_connected = (len(already_visited) == 12)
+        all_rooms_connected = len(already_visited) == 12
 
     # rolling for entity spawns
     for entity in maybe_entities :
-        entity_roll : float = (1.00 - random.random())
+        entity_roll : float = 1.00 - random()
+
         if entity_roll >= pvp_roll :
             set_cell(entity, legend.get("arena"))
         elif entity_roll >= safe_roll :
@@ -195,22 +201,25 @@ def generate_map() -> None :
 
 def display_map() -> None :
     clear_terminal()
-    print("\n".join(map), end = "", flush = True)
+    print("\n".join(dungeon_map), end = "", flush = True)
 
 def print_room_demo() -> None :
-    print("Enemy in room: \"" + random.choice(["A foe", "A fearsome foe", "An ominous figure"]) + " charges from the gloom!\"")
+    print("Enemy in room: \"" + choice(["A foe", "A fearsome foe", "An ominous figure"])
+        + " charges from the gloom!\"")
     print("Chest in room: \"There is a chest in the room. Probably not a mimic.\"")
     print("Looted chest in room: \"Wasn't a mimic.\"")
-    print("Door in room (after encounter/loot): \"A door leads " + random.choice(["north", "east", "south", "west"]) + ".\"")
+    print("Door in room (after encounter/loot): \"A door leads " + choice(["north", "east", "south", "west"])
+        + ".\"")
     print("Other player in room: \"Oh... it's *that one*.\"", end = "", flush = True)
 
 if __name__ == "__main__" :
     clear_terminal()
     print("MAP GEN DEMO:\n")
 
-    parser = argparse.ArgumentParser()
-    parser.add_argument("-d", "--diff", type = str, default = "", help = "The difficulty decides which set of modifiers are applied for generation.")
-    args = parser.parse_args()
+    parser : ArgumentParser = ArgumentParser()
+    parser.add_argument("-d", "--diff", type = str, default = "",
+                        help = "The difficulty decides which set of modifiers are applied for generation.")
+    args : Namespace = parser.parse_args()
     diff : str = args.diff.lower()
 
     while diff not in diff_mods :
@@ -221,5 +230,5 @@ if __name__ == "__main__" :
         if diff not in diff_mods :
             print("Error. ", end = "", flush = True)
 
-    generate_map()
+    generate_map(diff)
     display_map()
