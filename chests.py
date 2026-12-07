@@ -33,6 +33,7 @@ class Chest :
         #   -Ibrahim
         self.restrict : lock = Lock()
 
+    # Greedy algorithm to recommend the best choice to the player, is o(n) because it depends on the n rewards in the chest
     def recommend_reward (self : Chest, player : Player) -> dict[str, Any] :
         best_reward : dict[str, Any] = None
         highest_value : int = -1
