@@ -33,6 +33,7 @@ class Chest :
         #   -Ibrahim
         self.restrict : lock = Lock()
 
+    # Greedy algorithm to recommend the best choice to the player, is o(n) because it depends on the n rewards in the chest
     def recommend_reward (self : Chest, player : Player) -> dict[str, Any] :
         best_reward : dict[str, Any] = None
         highest_value : int = -1
@@ -74,14 +75,13 @@ class Chest :
     def show_rewards (self : Chest, player : Player) -> None :
         suggested : dict[str, Any] = self.recommend_reward(player)
 
-        print("\nChest Found!")
-        print("Choose one of the following rewards:")
+        print("Chest Found!\nChoose one of the following rewards:", end = "", flush = True)
 
         for number, reward in enumerate(self.chest_loot[1:]) :
-            print(f"{number}. {reward["name"]} (+{reward["amount"]})")
+            print(f"\n{number + 1}. {reward["name"]} (+{reward["amount"]})", end = "", flush = True)
 
             if reward is suggested :
-                print("\t(Recommended)")
+                print("\t(Recommended)", end = "", flush = True)
 
     def access_chest (self : Chest, player : Player, choice : int = None, game_log : EventLog = None) -> str :
         with self.restrict :

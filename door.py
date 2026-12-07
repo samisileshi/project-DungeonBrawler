@@ -74,8 +74,7 @@ class Door :
         # recursive case
         return current + Door.count_comp_doors(doors[1:])
 
-    @staticmethod
-    def door_menu (player, doors : list[Door]) -> None :
+    def door_menu (self : Door, doors : list[Door]) -> None :
         #shows the menu until the player exits.
         while True :
             print("\nDoor Menu----")

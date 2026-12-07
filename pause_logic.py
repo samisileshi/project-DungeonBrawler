@@ -16,7 +16,7 @@ def pause (pausing_player : Player = Player("Pausing player"), other_player : Pl
     answer : str = input("> ").strip().lower()
     clear_terminal()
 
-    while not (answer == "yes" or answer == "no") :
+    while answer not in ["yes", "no"] :
         print("Error. Enter either \"Yes\" or \"No\", case insensitive.")
         answer = input("> ").strip().lower()
         clear_terminal()

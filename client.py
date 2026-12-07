@@ -59,11 +59,11 @@ def connect (address : str) -> GameClient :
 
     try :
         game_client : GameClient = GameClient(host or "localhost", port or DEFAULT_PORT)
-        print(f"[Online] Connected to {host or "localhost"}:{port or DEFAULT_PORT}")
+        print(f"[Online] Connected to {host or "localhost"}:{port or DEFAULT_PORT}", end = "", flush = True)
 
         return game_client
     except (OSError, ValueError) as error :
-        print(f"[Online] Could not reach the server at {address} ({error}). Playing offline.")
+        print(f"[Online] Could not reach the server at {address} ({error}). Playing offline.", end = "", flush = True)
 
         return None
 
@@ -71,7 +71,7 @@ if __name__ == "__main__" :
     from combat_net import combat_connect, show_board
 
     parser : ArgumentParser = ArgumentParser(description = "Show the online world boss leaderboard")
-    parser.add_argument("--server", default = f"localhost:{DEFAULT_PORT}", help = "HOST:PORT of server.py")
+    parser.add_argument("-s", "--server", default = f"localhost:{DEFAULT_PORT}", help = "HOST:PORT of server.py")
     args : Namespace = parser.parse_args()
 
     if combat_connect(args.server) :

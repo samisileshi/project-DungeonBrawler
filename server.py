@@ -20,7 +20,7 @@
 
 from typing import Any
 from argparse import ArgumentParser, Namespace
-from socket import socket
+from socket import socket, SOL_SOCKET, SO_REUSEADDR
 from threading import Thread
 from importlib import import_module
 from json import loads, dumps
@@ -50,7 +50,7 @@ def process (line : str) -> dict[str, Any] :
 
 # Runs in its own thread for each client: read a line, answer it, repeat until they disconnect.
 def serve_client (conn : socket, address : str) -> None :
-    print(f"Client joined: {address}")
+    print(f"\nClient joined: {address}", end = "", flush = True)
 
     with conn, conn.makefile("rw", encoding = "utf-8") as file :
         try :
@@ -60,17 +60,17 @@ def serve_client (conn : socket, address : str) -> None :
         except OSError :
             pass
 
-    print(f"Client left: {address}")
+    print(f"\nClient left: {address}", end = "", flush = True)
 
 # Accept clients forever; each one is handed to a new daemon thread.
 def run_server (host : str = "0.0.0.0", port : int = 5050) -> None :
     listener : socket = socket()
 
-    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
     listener.settimeout(1)
     listener.bind((host, port))
     listener.listen()
-    print(f"Dungeon Brawler server listening on {host}:{port} (Ctrl+C to stop)")
+    print(f"Dungeon Brawler server listening on {host}:{port} (Ctrl+C to stop)", end = "", flush = True)
 
     try :
         while True :
@@ -86,7 +86,7 @@ def run_server (host : str = "0.0.0.0", port : int = 5050) -> None :
 if __name__ == "__main__" :
     parser : ArgumentParser = ArgumentParser(description = "Dungeon Brawler shared server")
     parser.add_argument("--host", default = "0.0.0.0")
-    parser.add_argument("--port", type = int, default = 5050)
+    parser.add_argument("-p", "--port", type = int, default = 5050)
     args : Namespace = parser.parse_args()
 
     try :

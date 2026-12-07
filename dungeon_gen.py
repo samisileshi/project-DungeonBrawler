@@ -200,7 +200,6 @@ def generate_map (diff : str = "adventurer") -> None :
             set_cell(entity, legend.get("empty"))
 
 def display_map() -> None :
-    clear_terminal()
     print("\n".join(dungeon_map), end = "", flush = True)
 
 def print_room_demo() -> None :

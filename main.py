@@ -10,10 +10,10 @@
 #
 # RUN IT
 #   `python main.py [-d rookie|adventurer|"dungeon master"] [-e ESCAPE_CHANCE] [-t MINUTES]
-#                   [--p1 NAME] [--p2 NAME] [--server HOST:PORT]`
+#                   [-1 NAME] [-2 NAME] [-s HOST:PORT]`
 
 # `python server.py --port 5050`
-# `python main.py --server localhost:5050 --p1 player1 --p2 player2`
+# `python main.py -s localhost:5050 -p1 player1 -p2 player2`
 
 # By Youssouf: Command line argument to set the difficulty by setting the chance to find an escape door at the start of
 #   the game
@@ -50,8 +50,8 @@ parser.add_argument("-e", "--escape-chance", type = int, default = 10, help = "S
 parser.add_argument("-d", "--difficulty", choices = ["rookie", "adventurer", "dungeon master"], default = "adventurer",
                     help = "Map generation and combat difficulty.")
 parser.add_argument("-t", "--time-limit", type = float, default = 30, help = "Dungeon time limit in minutes.")
-parser.add_argument("--p1", default = "Player 1", help = "Name of player 1.")
-parser.add_argument("--p2", default = "Player 2", help = "Name of player 2.")
+parser.add_argument("-1", "--player-1", default = "Player 1", help = "Name of player 1.")
+parser.add_argument("-2", "--player-2", default = "Player 2", help = "Name of player 2.")
 parser.add_argument("-s", "--server", help = "HOST:PORT of server.py to join the online world boss (optional).")
 args : Namespace = parser.parse_args()
 
@@ -63,12 +63,12 @@ if args.server :
     game_client = connect(args.server)
     combat_connect(args.server)
 
-p1 : Player = Player(args.p1) # Creates player 1
-p2 : Player = Player(args.p2) # Creates player 2
+p1 : Player = Player(args.player_1) # Creates player 1
+p2 : Player = Player(args.player_2) # Creates player 2
 game : GameState = GameState(p1, p2) # Creates the game with player 1 and 2
 p1.coins = p2.coins = 100 # Can change the starting value to whatever this is just temp
 
-for each_player in (p1, p2) :
+for each_player in [p1, p2] :
     setattr(each_player, "name", each_player.username) # Chest code (`chests.py`) reads player.name
 
 doors : list[Door] = [] # Every door a player opens on the map is added here, so the Door Menu shows its status
@@ -84,7 +84,7 @@ except (OSError, ValueError, KeyError) :
 escape_system : EscapeSystem = EscapeSystem(escape_chance = args.escape_chance) # Create the escape system and set the
                                                                                 #   chance to escape
 
-items : Any = load_items("items.json") # Generates the shop 
+items : Any = load_items("items.json") # Generates the shop
 
 # Create the game event log.
 game_log : EventLog = EventLog()
@@ -276,7 +276,13 @@ def open_chest (player : Player, chest : Chest, pos : list[int]) -> None :
     # Show the available rewards
     print("Available rewards:")
     for reward_number, reward in enumerate(chest.chest_loot[1:]) :
-        print(f"{reward_number}. {reward['name']}")
+            print(f"{reward_number}. {reward['name']}")
+
+    #greedy algorithm from chests.py
+    best = chest.recommend_reward(player)
+
+    if best:
+        print(f"Recommended: {best['name']}")
 
     try :
         choice : int = int(input("Choose a reward (1-3): "))
@@ -292,7 +298,7 @@ def open_chest (player : Player, chest : Chest, pos : list[int]) -> None :
     if game_client :
         reply : Any = game_client.request({"type"   : "chest_choice",
                                            "player" : player.username,
-                                           "chest"  : f"{args.p1}:{args.p2}:{pos[0]}:{pos[1]}",
+                                           "chest"  : f"{args.player_1}:{args.player_2}:{pos[0]}:{pos[1]}",
                                            "choice" : choice})
 
         if not reply :
@@ -406,12 +412,13 @@ while not game.is_game_over : # Keeps playing until the game is over
 
                     # Sami: a door that just went from closed to open starts a fight; losing ends the turn
                     for key in room_steps :
-                        if exits_before[key] == "door" and tile["exits"][key] == "open" and not door_fight(i, pos, key) :
+                        if (exits_before[key] == "door" and tile["exits"][key] == "open"
+                            and not door_fight(i, pos, key)) :
                             turn_over = True
             elif choice == "3" :
                 if doors :
                     try :
-                        Door.door_menu(player, doors)
+                        doors[0].door_menu(doors)
                     except IndexError : # door.py accepts one number past the last door
                         print("\nInvalid door number.")
                 else :
