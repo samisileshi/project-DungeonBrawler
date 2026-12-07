@@ -78,12 +78,12 @@ Samuel S - Look at combat.py for the combat function. And main.py at main() for 
 
 ## Milestone 3 - Final Product (Units 04-05)
 
-| Student | Data structure | Algorithm strategy | Sockets | Concurrency |
-|---------|:--------------:|:------------------:|:-------:|:-----------:|
-| Obaidullah Ahmad | 3a8285e | 52eb8fb | fd62246 | fd62246 |
-| <name>  |                |                    |         |             |
-| <name>  |                |                    |         |             |
-| <name>  |                |                    |         |             |
-| <name>  |                |                    |         |             |
+| Student    | Data structure | Algorithm strategy | Sockets | Concurrency |
+|------------|:--------------:|:------------------:|:-------:|:-----------:|
+| Wilson H   |      #18       |        #19         | ba656a0 |   ba656a0   |
+| Samuel S   |    cccf611     |      cccf611       | cccf611 |   cccf611   |
+| Youssouf   |    d10f59e     |      98b37d7       | 5704b35 |   5704b35   |
+| Obaidullah A | 3a8285e | 52eb8fb | fd62246 | fd62246 |
+| <name>     |                |                    |         |             |
 
 Obaidullah Ahmad - `EventQueue` and `SurpriseDeck.balance_events()` in surprises.py; `handle_message()`, `SurpriseHandler` and `SurpriseGame` (lock) in surprises_net.py.

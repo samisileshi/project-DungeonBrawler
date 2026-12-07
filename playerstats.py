@@ -16,6 +16,7 @@ class Player :
         self.buffs = []
         self.debuffs = []
         self.doors_completed = 0
+        self.enemies_defeated = 0 
         self.bosses_defeated = 0
         self.minigames_won = 0
         self.revivals = 1
@@ -31,13 +32,25 @@ class Player :
             self.equipment[slot] = item
 
     def check_revival(self) :
-        if self.hp == 0 and self.revival > 0 : # Checks if the player has died and has a revival
+        if self.hp == 0 and self.revivals > 0 : # Checks if the player has died and has a revival
             self.revivals -= 1 # Use one revival
             self.hp = self.maxhp # Restore hp
 
             return True
 
         return False
+    
+    def complete_door (self) : 
+        self.doors_completed += 1
+
+    def defeat_enemy (self) :
+        self.enemies_defeated += 1
+
+    def defeat_boss (self) :
+        self.bosses_defeated += 1
+
+    def win_minigame (self) :
+        self.minigames_won += 1
 
     def display_stats(self) :
         print("==== " + self.username + "'s Stats ====")
@@ -53,7 +66,7 @@ class Player :
         print("Equipment:")
         for slot, item in self.equipment.items() :
             if item :
-                print("\t" + slot + ": " + str(item))
+                print("\t" + slot + ": " + item["name"])
             else :
                 print("\t" + slot + ": Empty")
 
@@ -61,9 +74,7 @@ class Player :
         print("Debuffs: " + str(self.debuffs))
         print("Doors Completed: " + str(self.doors_completed))
         print("Bosses Defeated: " + str(self.bosses_defeated))
+        print("Enemies Defeated: " + str(self.enemies_defeated))
         print("Minigames Won: " + str(self.minigames_won))
         print("Revivals: " + str(self.revivals), end = "", flush = True)
         
-if __name__ == "__main__" :
-    hero = Player("Player 1")
-    hero.display_stats()
