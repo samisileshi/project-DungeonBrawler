@@ -32,8 +32,8 @@ def pause (pausing_player : Player = Player("Pausing player"), other_player : Pl
         pause_message.pack(pady = 10)
 
         def resume() -> None :
-            clear_terminal()
             pause_menu.destroy()
+            clear_terminal()
             print(pausing_player.username, "has resumed.", end = "", flush = True)
 
         def display_inventory() -> None :
@@ -49,6 +49,7 @@ def pause (pausing_player : Player = Player("Pausing player"), other_player : Pl
             print("WIP", end = "", flush = True)
 
         def quit_game() -> None :
+            pause_menu.destroy()
             clear_terminal()
             quit()
 
